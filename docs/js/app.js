@@ -26,7 +26,8 @@ const ctx = {
 const $ = (selector) => document.querySelector(selector);
 let toastTimer;
 // Short messages are read aloud and shown, so sighted and screen reader users get the same news.
-const announce = (text) => {
+const announce = (text, { quiet = false } = {}) => {
+  $('#live').classList.toggle('sr', quiet);
   $('#live').textContent = text;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('#live').textContent = ''; }, 6000);
@@ -88,7 +89,8 @@ const actions = {
     ctx.suggestion = null;
     render();
     const errand = errandById(ctx.selected);
-    if (errand) announce(`${errand.name} picked. Use the arrow keys or tap an hour to move it.`);
+    // The screen already shows what is picked, so this is for screen readers only.
+    if (errand) announce(`${errand.name} picked. Use the arrow keys or tap an hour to move it.`, { quiet: true });
     if (reveal && errand) actions.showPanel();
   },
   showPanel() {
@@ -253,6 +255,7 @@ for (const button of document.querySelectorAll('[data-unit]')) {
 addEventListener('hashchange', () => {
   ctx.confirmForget = false;
   ctx.lastSaved = null;
+  announce('');
   render();
   scrollTo(0, 0);
 });
