@@ -136,7 +136,7 @@ export const SYMPTOMS = [
 /** Sourced sentences shown for each level of urgency. */
 export const URGENT_CLAIMS = {
   emergency: ['breathing911', 'emergency', 'anyTime'],
-  call: ['swallowing', 'boxed', 'nerveSigns', 'allergy', 'anyTime'],
+  call: ['breathing911', 'swallowing', 'boxed', 'nerveSigns', 'allergy', 'anyTime'],
   nerve: ['nerveAny'],
 };
 
