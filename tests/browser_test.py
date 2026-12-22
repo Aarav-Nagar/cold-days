@@ -1,0 +1,236 @@
+"""Browser test with the two Open-Meteo calls mocked. Run: python tests/browser_test.py"""
+import calendar
+import datetime as dt
+import functools
+import http.server
+import json
+import threading
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from playwright.sync_api import expect, sync_playwright
+
+DOCS = Path(__file__).resolve().parent.parent / 'docs'
+ZONE = ZoneInfo('America/Chicago')
+NOW = dt.datetime(2026, 12, 22, 10, 15, tzinfo=ZONE)
+
+
+def forecast():
+    start = dt.datetime(2026, 12, 22, 0, tzinfo=ZONE)
+    times = [calendar.timegm(start.utctimetuple()) + 3600 * i for i in range(192)]
+    # Coldest at night. 2 PM on Dec 30 is outside the days shown; 1 PM on Dec 23 is the mildest shown.
+    feels = []
+    for i in range(192):
+        day, hour = divmod(i, 24)
+        value = -10 + (6 if 10 <= hour <= 16 else 0)
+        if day == 1 and hour == 13:
+            value = 4
+        feels.append(value)
+    return {'timezone': 'America/Chicago',
+            'hourly': {'time': times, 'apparent_temperature': feels, 'temperature_2m': [v + 3 for v in feels]}}
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript'}
+
+    def log_message(self, *args):
+        pass
+
+
+def launch(p):
+    try:
+        return p.chromium.launch()
+    except Exception:
+        return p.chromium.launch(channel='chrome')  # use installed Chrome if no bundled browser
+
+
+def open_page(browser, url, *, online=True, width=1280, height=900, touch=False):
+    context = browser.new_context(viewport={'width': width, 'height': height}, has_touch=touch,
+                                  timezone_id='America/Chicago', locale='en-US')
+    page = context.new_page()
+    page.clock.set_fixed_time(NOW)
+    page.requests, page.errors = [], []
+    page.on('pageerror', lambda e: page.errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and online and page.errors.append(m.text))
+
+    def route(route_):
+        request = route_.request.url
+        if request.startswith(url):
+            return route_.continue_()
+        page.requests.append(request)
+        if not online:
+            return route_.abort()
+        headers = {'Access-Control-Allow-Origin': '*'}
+        if request.startswith('https://api.open-meteo.com/'):
+            return route_.fulfill(json=forecast(), headers=headers)
+        if request.startswith('https://geocoding-api.open-meteo.com/'):
+            return route_.fulfill(json={'results': [{'name': 'Duluth', 'admin1': 'Minnesota', 'country': 'United States',
+                                                    'latitude': 46.7833, 'longitude': -92.1066,
+                                                    'timezone': 'America/Chicago'}]}, headers=headers)
+        page.errors.append(f'unexpected request {request}')
+        return route_.abort()
+
+    page.route('**/*', route)
+    page.goto(url)
+    page.wait_for_selector('.status a, .status.sample')
+    return page
+
+
+def cell(page, date, hour):
+    return page.locator(f'td[data-date="{date}"][data-hour="{hour}"]')
+
+
+def click(locator):
+    locator.scroll_into_view_if_needed()
+    locator.click()
+
+
+def centre(locator):
+    box = locator.bounding_box()
+    return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+
+def main_path(browser, url):
+    page = open_page(browser, url)
+    expect(page.locator('.who')).to_contain_text('a made-up person')
+    expect(page.locator('.errand')).to_have_count(5)
+
+    # Keyboard: move the dog walk one hour earlier, then one day later.
+    dog = page.get_by_role('button', name='Walk the dog, Tuesday')
+    dog.scroll_into_view_if_needed()
+    dog.focus()
+    page.keyboard.press('ArrowUp')
+    expect(cell(page, '2026-12-22', 17).locator('.errand')).to_have_text('Dog walk')
+    page.keyboard.press('ArrowRight')
+    expect(cell(page, '2026-12-23', 17).locator('.errand', has_text='Dog walk')).to_be_focused()
+    expect(page.locator('#live')).to_contain_text('moved to Wed 5 PM')
+
+    # Cold day advice, then the helper.
+    expect(page.locator('#panel .coldbox')).to_contain_text('Can it wait')
+    click(page.get_by_role('button', name='Same day'))
+    expect(page.locator('#panel .result')).to_contain_text('Wed, 1 PM')
+    click(page.get_by_role('button', name='Move it there'))
+    expect(cell(page, '2026-12-23', 13).locator('.errand')).to_have_text('Dog walk')
+
+    # Mouse drag.
+    click(page.get_by_role('button', name='All errands'))
+    tag = cell(page, '2026-12-23', 13).locator('.errand')
+    tag.scroll_into_view_if_needed()
+    target = cell(page, '2026-12-24', 12)
+    page.mouse.move(*centre(tag))
+    page.mouse.down()
+    page.mouse.move(*centre(target), steps=12)
+    page.mouse.up()
+    expect(target.locator('.errand')).to_have_text('Dog walk')
+
+    # Own dates and another city.
+    click(page.get_by_role('button', name='Use my own dates'))
+    page.get_by_label('Date of your latest or next infusion').fill('2026-12-22')
+    page.get_by_label('Cold days after each infusion').fill('3')
+    page.get_by_label('Search for another city').fill('Duluth')
+    click(page.get_by_role('button', name='Search', exact=True))
+    click(page.get_by_role('button', name='Duluth, Minnesota'))
+    click(page.get_by_role('button', name='Show my chart'))
+    expect(page.locator('.who')).to_contain_text('Duluth')
+    expect(page.locator('thead th.cold')).to_have_count(4)
+    click(page.get_by_role('button', name='Add to chart'))
+    expect(page.locator('.errand')).to_have_count(1)
+    page.reload()
+    expect(page.locator('.errand')).to_have_count(1)
+
+    # Only coordinates and the typed city leave the browser.
+    forecasts = [r for r in page.requests if '/v1/forecast' in r]
+    assert 'latitude=46.78&longitude=-92.11' in forecasts[-1], forecasts[-1]
+    assert not any('2026-12' in r for r in page.requests), 'treatment dates were sent'
+
+    # Diary: an emergency sign shows help at once, and the summary holds the entry.
+    page.goto(url + '#diary')
+    page.get_by_label('Trouble swallowing').check()
+    expect(page.locator('.alert.call')).to_contain_text('care team right away')
+    page.get_by_label('Trouble breathing').check()
+    expect(page.locator('.alert.emergency')).to_contain_text('Call 911')
+    click(page.get_by_role('button', name='Save to diary'))
+    expect(page.locator('.entries li')).to_have_count(1)
+    page.evaluate('window.print = () => {}')
+    click(page.get_by_role('button', name='Print summary for care team'))
+    page.emulate_media(media='print')
+    expect(page.locator('#print-area')).to_be_visible()
+    expect(page.locator('#print-area')).to_contain_text('Trouble swallowing, Trouble breathing')
+    expect(page.locator('.top')).to_be_hidden()
+    page.emulate_media(media='screen')
+
+    assert not page.errors, page.errors
+    page.context.close()
+
+
+def touch(browser, url):
+    page = open_page(browser, url, width=390, height=844, touch=True)
+    tag = page.locator('.errand', has_text='Bins')
+    tag.scroll_into_view_if_needed()
+    tag.tap()
+    expect(page.locator('.dock')).to_contain_text('Bins')
+    cell(page, '2026-12-24', 11).tap()
+    expect(cell(page, '2026-12-24', 11).locator('.errand')).to_have_text('Bins')
+
+    # A real finger drag, sent as touch events.
+    tag = cell(page, '2026-12-24', 11).locator('.errand')
+    tag.evaluate("e => e.scrollIntoView({block: 'center'})")
+    (x0, y0), (x1, y1) = centre(tag), centre(cell(page, '2026-12-23', 10))
+    cdp = page.context.new_cdp_session(page)
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x0, 'y': y0}]})
+    for i in range(1, 11):
+        point = {'x': x0 + (x1 - x0) * i / 10, 'y': y0 + (y1 - y0) * i / 10}
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [point]})
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    expect(page.locator('#live')).to_contain_text('moved to Wed')
+    assert not page.errors, page.errors
+    page.context.close()
+
+
+def offline(browser, url):
+    page = open_page(browser, url, online=False)
+    expect(page.locator('.status.sample')).to_contain_text('Sample forecast, not real weather')
+    expect(page.locator('.errand')).to_have_count(5)
+    page.goto(url + '#print')
+    page.evaluate('window.print = () => {}')
+    click(page.get_by_role('button', name='Print 7-day plan'))
+    expect(page.locator('#print-area')).to_contain_text('Sample forecast, not real weather')
+    assert not page.errors, page.errors
+    page.context.close()
+
+
+def narrow(browser, url):
+    page = open_page(browser, url, width=320, height=640, touch=True)
+    for view in ('plan', 'house', 'diary', 'print'):
+        page.goto(f'{url}#{view}')
+        expect(page.locator(f'#view-{view}')).to_be_visible()
+        over = page.evaluate('document.documentElement.scrollWidth - innerWidth')
+        assert over <= 0, f'{view} overflows by {over}px at 320'
+        small = page.evaluate("""() => [...document.querySelectorAll('button, select, input:not([type=checkbox]):not([type=radio]), summary, nav a, label.check')]
+            .filter(e => e.offsetParent && e.getBoundingClientRect().height < 47.5).map(e => e.outerHTML.slice(0, 80))""")
+        assert not small, f'{view} has targets under 48px: {small}'
+    assert not page.errors, page.errors
+    page.context.close()
+
+
+def run():
+    handler = functools.partial(Quiet, directory=str(DOCS))
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f'http://127.0.0.1:{server.server_address[1]}/'
+    try:
+        with sync_playwright() as p:
+            browser = launch(p)
+            try:
+                for check in (main_path, touch, offline, narrow):
+                    check(browser, url)
+                    print('ok', check.__name__, flush=True)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == '__main__':
+    run()
