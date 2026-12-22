@@ -30,6 +30,7 @@ const ctx = {
 
 const $ = (selector) => document.querySelector(selector);
 let toastTimer;
+let drawnErrand = null;
 // Short messages are read aloud and shown, so sighted and screen reader users get the same news.
 const announce = (text, { quiet = false } = {}) => {
   $('#live').classList.toggle('sr', quiet);
@@ -54,11 +55,15 @@ function render() {
     button.setAttribute('aria-pressed', String(button.dataset.unit === ctx.prefs.unit));
   }
   const root = $(`#view-${view}`);
+  // The side panel is rebuilt on each draw. Keep its place while the same errand is open.
+  const panelAt = ctx.selected === drawnErrand ? $('#panel')?.scrollTop : 0;
+  drawnErrand = ctx.selected;
   if (view === 'plan') renderPlan(root, ctx, actions);
   if (view === 'house') renderHouse(root);
   if (view === 'diary') renderDiary(root, ctx, actions);
   if (view === 'print') renderPrint(root, ctx, actions);
   if (focusKey) root.querySelector(`[data-focus="${focusKey}"]`)?.focus({ preventScroll: true });
+  if (view === 'plan' && panelAt) $('#panel').scrollTop = panelAt;
 }
 
 const update = (changes) => {
@@ -112,6 +117,8 @@ const actions = {
     replaceErrand(id, { start });
     ctx.selected = id;
     render();
+    // Show the new day and time at the top of the panel.
+    $('#panel').scrollTop = 0;
     const info = describeErrand(ctx, errandById(id));
     const change = changeText(ctx, before, info);
     announce(`${errand.name} moved to ${weekday(date)} ${hourLabel(hour)}${change ? `: ${change}` : ''}${info.cold ? ', one of your cold days' : ''}.`);
@@ -134,6 +141,7 @@ const actions = {
     const found = mildestFor(errand, ctx.forecast.hours, { tz: ctx.plan.place.tz, days: ctx.days, now: ctx.now, scope, plan: ctx.plan });
     ctx.suggestion = { id, scope, ...found };
     render();
+    $('#panel .result')?.scrollIntoView({ block: 'nearest' });
   },
   window(id, from, to) {
     replaceErrand(id, { from: Math.min(from, to - 1), to: Math.max(to, from + 1) });

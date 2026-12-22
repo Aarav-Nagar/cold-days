@@ -267,6 +267,10 @@ def first_screen(browser, url):
     assert page.locator('td.mildest').get_attribute('data-date') >= '2026-12-26'
     assert page.locator('td.mild').count() >= 4
 
+    # The helper's answer is on screen: redrawing must not send the side panel back to the top.
+    click(page.get_by_role('button', name='Any of 7 days'))
+    expect(page.locator('#panel .result').first).to_be_in_viewport(ratio=1)
+
     page.locator('.gethelp summary').click()
     assert_one_answer_per_sign(page, '.gethelp')
     assert not page.errors, page.errors
