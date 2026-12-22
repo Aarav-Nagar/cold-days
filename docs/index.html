@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#173a4e">
+  <title>Cold Days: plan errands around chemo cold sensitivity</title>
+  <meta name="description" content="A planning aid for people on oxaliplatin in winter: your treatment days and the local forecast on one chart.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/atkinson-next-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the plan</a>
+  <header class="top">
+    <h1>Cold Days</h1>
+    <nav aria-label="Sections">
+      <a href="#plan">Plan</a>
+      <a href="#house">House</a>
+      <a href="#diary">Diary</a>
+      <a href="#print">Card</a>
+    </nav>
+    <div class="units" role="group" aria-label="Temperature unit">
+      <button type="button" data-unit="F" aria-pressed="true">°F</button>
+      <button type="button" data-unit="C" aria-pressed="false">°C</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="view-plan" class="view"></section>
+    <section id="view-house" class="view" hidden></section>
+    <section id="view-diary" class="view" hidden></section>
+    <section id="view-print" class="view" hidden></section>
+    <noscript>Cold Days needs JavaScript. If you have trouble breathing, call 911 or your local emergency number.</noscript>
+  </main>
+
+  <footer class="foot">
+    <p><strong>A planning aid.</strong> It does not diagnose or give medical advice. Your care team’s instructions come first.</p>
+    <p>What you type stays in this browser. The forecast request sends only the place’s coordinates. A place search sends the words you type in the search box. Both go to Open-Meteo, which sees your internet address as any website does.</p>
+    <p>Forecast: <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Place names: <a href="https://www.geonames.org/">GeoNames</a>. No patient, clinician or caregiver has tested this tool.</p>
+  </footer>
+
+  <p id="live" class="toast" role="status"></p>
+  <div id="print-area" aria-hidden="true"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
