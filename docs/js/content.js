@@ -13,7 +13,7 @@ export const ERRAND_DETAIL = {
   dog: {
     air: 'Outdoor air on your face and in your throat.',
     metal: 'The leash clip and the door handle.',
-    idea: 'Ask someone else to take the dog out on your first few days, or use the yard.',
+    idea: 'Ask someone else to take the dog out on your first few days.',
   },
   bus: {
     air: 'Standing still outside, breathing cold air.',
@@ -47,7 +47,7 @@ export const ERRAND_DETAIL = {
   lunch: {
     food: 'Food and drink straight from the fridge.',
     water: 'Rinsing fruit or washing your hands.',
-    idea: 'Choose a warm meal, or let someone set the food out until it is no longer cold.',
+    idea: 'Choose a warm meal, or ask someone to heat it for you.',
   },
   dishes: {
     water: 'Cold water from the tap before it warms up.',
@@ -110,23 +110,25 @@ export const TRIGGERS = [
 ];
 
 export const LEVELS = {
-  emergency: 'Get emergency help',
+  emergency: 'Get medical help right away',
   call: 'Contact your care team right away',
   nerve: 'Tell your care team',
 };
 
 export const SYMPTOMS = [
-  { id: 'breathing', label: 'Trouble breathing', level: 'emergency' },
+  { id: 'breathing', label: 'Trouble breathing or short of breath', level: 'emergency' },
   { id: 'closing', label: 'Throat feels like it is closing', level: 'emergency' },
   { id: 'chestTight', label: 'Chest tightness', level: 'emergency' },
+  { id: 'chestPain', label: 'Chest pain or pressure', level: 'emergency' },
+  { id: 'wheezing', label: 'Wheezing', level: 'emergency' },
+  { id: 'swelling', label: 'Swelling of lips, tongue, throat, face or eyelids', level: 'emergency' },
+  { id: 'dizzy', label: 'Dizzy, faint or passed out', level: 'emergency' },
+  { id: 'heartbeat', label: 'Irregular heartbeat', level: 'emergency' },
   { id: 'swallowing', label: 'Trouble swallowing', level: 'call' },
-  { id: 'swelling', label: 'Swelling of lips, tongue, throat or face', level: 'call' },
   { id: 'words', label: 'Trouble saying words', level: 'call' },
   { id: 'jaw', label: 'Tight jaw', level: 'call' },
   { id: 'tongue', label: 'Odd feeling in the tongue', level: 'call' },
-  { id: 'chestPain', label: 'Chest pain or pressure', level: 'call' },
   { id: 'rash', label: 'Rash, hives or itching', level: 'call' },
-  { id: 'dizzy', label: 'Dizzy or faint', level: 'call' },
   { id: 'tingleHands', label: 'Tingling in hands or feet', level: 'nerve' },
   { id: 'numb', label: 'Numbness', level: 'nerve' },
   { id: 'tingleMouth', label: 'Tingling around the mouth or in the throat', level: 'nerve' },
@@ -135,10 +137,13 @@ export const SYMPTOMS = [
 
 /** Sourced sentences shown for each level of urgency. */
 export const URGENT_CLAIMS = {
-  emergency: ['breathing911', 'emergency', 'anyTime'],
-  call: ['breathing911', 'swallowing', 'boxed', 'nerveSigns', 'allergy', 'anyTime'],
+  emergency: ['breathing911', 'emergency', 'severe', 'heart', 'anyTime'],
+  call: ['breathing911', 'swallowing', 'boxed', 'nerveSigns', 'allergy'],
   nerve: ['nerveAny'],
 };
+
+/** Our own wording, not from a source. */
+export const DO_NOT_GUESS = 'Do not try to work out whether it is “just the cold.” Get help.';
 
 export const STRENGTHS = ['A little', 'Medium', 'A lot'];
 export const DURATIONS = ['Under 1 minute', 'A few minutes', 'Under an hour', 'Hours', 'A day or more', 'Still going'];

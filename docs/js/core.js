@@ -112,18 +112,18 @@ export function indexHours(hours, tz) {
  * Exact search for the mildest start time of an errand.
  *
  * A start is allowed when every hour of the errand has a forecast, the hours follow
- * each other, all fall on one local date inside [firstDate, lastDate], every local
+ * each other, all fall on one local date inside [firstDate, lastDate] that `allowDate` accepts, every local
  * hour h satisfies fromHour <= h < toHour, and the start is not before `now`.
  * Mildest means: highest coldest hour, then highest average, then earliest.
  */
-export function findMildest(hours, { tz, duration = 1, fromHour, toHour, firstDate, lastDate, now }) {
+export function findMildest(hours, { tz, duration = 1, fromHour, toHour, firstDate, lastDate, now, allowDate = () => true }) {
   const sorted = [...hours].sort((a, b) => a.t - b.t);
   const parts = sorted.map((r) => localParts(r.t, tz));
   let best = null;
   for (let i = 0; i + duration <= sorted.length; i++) {
     if (sorted[i].t < now) continue;
     const date = parts[i].date;
-    if (date < firstDate || date > lastDate) continue;
+    if (date < firstDate || date > lastDate || !allowDate(date)) continue;
     let min = Infinity;
     let sum = 0;
     let ok = true;

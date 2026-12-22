@@ -112,6 +112,10 @@ def main_path(browser, url):
     click(page.get_by_role('button', name='Move it there'))
     expect(cell(page, '2026-12-23', 13).locator('.errand')).to_have_text('Dog walk')
 
+    # "Any of 7 days" offers a day outside the cold days first.
+    click(page.get_by_role('button', name='Any of 7 days'))
+    expect(page.locator('#panel .result').first).to_contain_text('outside your cold days')
+
     # Mouse drag.
     click(page.get_by_role('button', name='All errands'))
     tag = cell(page, '2026-12-23', 13).locator('.errand')
@@ -125,9 +129,11 @@ def main_path(browser, url):
 
     # Own dates and another city.
     click(page.get_by_role('button', name='Use my own dates'))
-    page.get_by_label('Date of your latest or next infusion').fill('2026-12-22')
+    page.get_by_label('Date of your most recent infusion').fill('2026-12-22')
     page.get_by_label('Cold days after each infusion').fill('3')
-    page.get_by_label('Search for another city').fill('Duluth')
+    page.get_by_label('Search for your city').fill('Duluth')
+    click(page.get_by_role('button', name='Show my chart'))
+    expect(page.locator('.setup .error')).to_contain_text('Search for your city')
     click(page.get_by_role('button', name='Search', exact=True))
     click(page.get_by_role('button', name='Duluth, Minnesota'))
     click(page.get_by_role('button', name='Show my chart'))
@@ -137,6 +143,13 @@ def main_path(browser, url):
     expect(page.locator('.errand')).to_have_count(1)
     page.reload()
     expect(page.locator('.errand')).to_have_count(1)
+
+    # Looking at the example again does not cost the saved plan.
+    click(page.get_by_role('button', name='See the example again'))
+    expect(page.locator('.errand')).to_have_count(5)
+    click(page.get_by_role('button', name='Back to my plan'))
+    expect(page.locator('.errand')).to_have_count(1)
+    expect(page.locator('.who')).to_contain_text('Duluth')
 
     # Only coordinates and the typed city leave the browser.
     forecasts = [r for r in page.requests if '/v1/forecast' in r]
@@ -148,7 +161,7 @@ def main_path(browser, url):
     page.get_by_label('Trouble swallowing').check()
     expect(page.locator('.alert.call')).to_contain_text('care team right away')
     page.get_by_label('Trouble breathing').check()
-    expect(page.locator('.alert.emergency')).to_contain_text('Call 911')
+    expect(page.locator('.alert.emergency')).to_contain_text('call 911')
     click(page.get_by_role('button', name='Save to diary'))
     expect(page.locator('.entries li')).to_have_count(1)
     page.evaluate('window.print = () => {}')

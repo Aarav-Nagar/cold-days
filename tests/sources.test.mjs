@@ -40,5 +40,8 @@ test('breathing trouble outranks everything, and swallowing means call the care 
   assert.equal(urgencyOf(['swallowing']), 'call');
   assert.equal(urgencyOf(['numb']), 'nerve');
   assert.equal(urgencyOf([]), null);
+  for (const id of ['chestTight', 'chestPain', 'wheezing', 'swelling', 'dizzy', 'heartbeat']) {
+    assert.equal(urgencyOf([id]), 'emergency', id);
+  }
   assert.ok(SYMPTOMS.every((s) => ['emergency', 'call', 'nerve'].includes(s.level)));
 });

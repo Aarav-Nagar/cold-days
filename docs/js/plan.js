@@ -1,5 +1,5 @@
 // Pure rules about errands: the worked example, and what the helper is allowed to search.
-import { addDays, epochForLocal, findMildest, localParts, firstDateAfterWindow, HOUR } from './core.js';
+import { addDays, epochForLocal, findMildest, localParts, firstDateAfterWindow, inColdWindow, HOUR } from './core.js';
 
 export const CHICAGO = {
   name: 'Chicago, Illinois, United States', lat: 41.85, lon: -87.65, tz: 'America/Chicago',
@@ -48,25 +48,27 @@ export function exampleState(today) {
 export const nextHour = (now) => Math.ceil(now / HOUR) * HOUR;
 
 /**
- * Mildest start for one errand.
- * scope "day": the errand's own date. "any": every day shown. "after": the days after the window.
+ * Mildest start for one errand, as { best, coldOption }.
+ * scope "day": the errand's own date. "after": the days after the window.
+ * scope "any": days outside the window come first. `coldOption` is a milder hour
+ * inside the window, offered separately so it is never picked silently.
  */
 export function mildestFor(errand, hours, { tz, days, now, scope, plan }) {
   const ownDate = localParts(errand.start, tz).date;
-  let firstDate = days[0];
-  let lastDate = days.at(-1);
-  if (scope === 'day') { firstDate = ownDate; lastDate = ownDate; }
+  const search = (firstDate, lastDate, allowDate) => findMildest(hours, {
+    tz, duration: errand.duration, fromHour: errand.from, toHour: errand.to,
+    firstDate, lastDate, now: nextHour(now), allowDate,
+  });
+  if (scope === 'day') return { best: search(ownDate, ownDate), coldOption: null };
   if (scope === 'after') {
     const after = firstDateAfterWindow(ownDate, plan);
-    if (!after || after > lastDate) return null;
-    firstDate = after;
+    if (!after || after > days.at(-1)) return { best: null, coldOption: null };
     // Stop before the next expected window starts.
     let end = after;
-    while (end < lastDate && firstDateAfterWindow(addDays(end, 1), plan) === addDays(end, 1)) end = addDays(end, 1);
-    lastDate = end;
+    while (end < days.at(-1) && !inColdWindow(addDays(end, 1), plan)) end = addDays(end, 1);
+    return { best: search(after, end), coldOption: null };
   }
-  return findMildest(hours, {
-    tz, duration: errand.duration, fromHour: errand.from, toHour: errand.to,
-    firstDate, lastDate, now: nextHour(now),
-  });
+  const best = search(days[0], days.at(-1), (date) => !inColdWindow(date, plan));
+  const cold = search(days[0], days.at(-1), (date) => inColdWindow(date, plan));
+  return { best, coldOption: cold && (!best || cold.min > best.min) ? cold : null };
 }

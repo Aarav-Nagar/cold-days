@@ -71,7 +71,7 @@ function bruteForce(hours, o) {
     if (first.t < o.now || block.some((h) => !h || h.feels === null)) continue;
     const parts = block.map((h) => localParts(h.t, o.tz));
     const date = parts[0].date;
-    if (date < o.firstDate || date > o.lastDate) continue;
+    if (date < o.firstDate || date > o.lastDate || !(o.allowDate?.(date) ?? true)) continue;
     if (parts.some((p) => p.date !== date || p.hour < o.fromHour || p.hour >= o.toHour)) continue;
     const values = block.map((h) => h.feels);
     candidates.push({ start: first.t, min: Math.min(...values), mean: values.reduce((a, b) => a + b) / values.length });
@@ -108,6 +108,7 @@ test('mildest-hour search matches brute force on 400 random forecasts', () => {
       firstDate: addDays(base, Math.floor(rand() * 2)), lastDate: addDays(base, 1 + Math.floor(rand() * 3)),
       now: origin + Math.floor(rand() * 48) * HOUR,
     };
+    if (n % 2) options.allowDate = (date) => Number(date.slice(-2)) % 2 === 0;
     const expected = bruteForce(hours, options);
     assert.deepEqual(findMildest(hours, options), expected, `case ${n}`);
     if (expected) found++; else empty++;
@@ -153,11 +154,11 @@ test('the example and its helper stay inside the rules', () => {
   const dog = state.errands[0];
   const options = { tz: TZ, days, now, plan: state };
 
-  const sameDay = mildestFor(dog, hours, { ...options, scope: 'day' });
+  const sameDay = mildestFor(dog, hours, { ...options, scope: 'day' }).best;
   assert.equal(localParts(sameDay.start, TZ).date, '2026-12-22');
   assert.ok(sameDay.start >= epochForLocal('2026-12-22', 11, TZ), 'never an hour that already started');
 
-  const after = mildestFor(dog, hours, { ...options, scope: 'after' });
+  const after = mildestFor(dog, hours, { ...options, scope: 'after' }).best;
   assert.equal(inColdWindow(localParts(after.start, TZ).date, state), false);
 });
 
@@ -166,5 +167,17 @@ test('"after the window" is empty when the window outlasts the days shown', () =
   const days = Array.from({ length: 7 }, (_, i) => addDays('2026-12-22', i));
   const errand = makeErrand('a', 'dog', '2026-12-22', 12, TZ);
   const long = { infusionDate: '2026-12-22', cycleDays: 14, windowDays: 10 };
-  assert.equal(mildestFor(errand, hours, { tz: TZ, days, now: 0, plan: long, scope: 'after' }), null);
+  assert.equal(mildestFor(errand, hours, { tz: TZ, days, now: 0, plan: long, scope: 'after' }).best, null);
+});
+
+test('"any day" never moves an errand into the cold window without saying so', () => {
+  // Day 2 (in the window) is far milder than every day outside it.
+  const origin = epochForLocal('2026-12-22', 0, TZ);
+  const hours = Array.from({ length: 168 }, (_, i) => ({ t: origin + i * HOUR, feels: i >= 24 && i < 48 ? 12 : -3 }));
+  const days = Array.from({ length: 7 }, (_, i) => addDays('2026-12-22', i));
+  const state = { infusionDate: '2026-12-21', cycleDays: 14, windowDays: 5 };
+  const gas = makeErrand('g', 'gas', '2026-12-28', 9, TZ);
+  const found = mildestFor(gas, hours, { tz: TZ, days, now: 0, plan: state, scope: 'any' });
+  assert.equal(inColdWindow(localParts(found.best.start, TZ).date, state), false);
+  assert.equal(localParts(found.coldOption.start, TZ).date, '2026-12-23');
 });

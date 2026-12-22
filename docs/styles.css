@@ -134,6 +134,8 @@ button.row { display: grid; gap: .1rem; width: 100%; text-align: left; border: 0
 .outside { border-block: 1px solid var(--line); padding: .6rem 0; }
 .result { background: var(--sky); border-radius: 8px; padding: .7rem; }
 .result p { margin-bottom: .5rem; }
+.result + .result { margin-top: .6rem; }
+.result.warn { background: var(--label-pale); border: 2px solid #8a6200; }
 .tips { padding-left: 1.1rem; margin: .3rem 0 .6rem; max-width: 72ch; }
 .tips li { margin-bottom: .45rem; }
 .cite { display: inline-block; font-size: .82rem; padding: .15rem 0; }

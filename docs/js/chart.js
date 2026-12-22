@@ -159,7 +159,9 @@ function startDrag(down, button, errand, actions) {
     button.removeEventListener('pointercancel', end);
     if (!ghost) return;
     ghost.remove();
+    // Swallow only the click that this pointer release may produce.
     suppressClick = true;
+    setTimeout(() => { suppressClick = false; });
     const td = target;
     mark(null);
     if (event.type === 'pointerup' && td) actions.move(errand.id, td.dataset.date, Number(td.dataset.hour));

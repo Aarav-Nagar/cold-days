@@ -136,7 +136,7 @@ export const CLAIMS = {
   },
   iceChips: {
     source: 'label',
-    say: 'Some people use ice chips for nausea or mouth sores. With oxaliplatin, do not. Ask your doctor what to use.',
+    say: 'Do not use ice chips for nausea or mouth sores. Ask your doctor what to use.',
     quote: 'Do not use ice chips if you have nausea or mouth sores. Ask your doctor about what you can use.',
   },
   warmWater: {
@@ -148,6 +148,7 @@ export const CLAIMS = {
     source: 'nci',
     say: 'Numb hands may not judge heat well. Ask someone to check that water is not too hot.',
     quote: 'Ask someone to check the water temperature, to make sure it’s not too hot.',
+    also: ['inability to feel a hot or cold sensation, such as a hot stove'],
   },
   help: {
     source: 'nci',
@@ -171,28 +172,41 @@ export const CLAIMS = {
   },
   anyTime: {
     source: 'label',
-    say: 'A serious allergic reaction can happen at any time during treatment. Do not try to work out whether it is “just the cold.” Get help.',
+    say: 'A serious allergic reaction can happen at any time during treatment.',
     quote: 'Serious allergic reactions can happen within a few minutes of your Oxaliplatin Injection infusion or any time during your treatment with Oxaliplatin Injection.',
+  },
+  severe: {
+    source: 'label',
+    say: 'Get medical attention immediately for chest tightness, shortness of breath, wheezing, dizziness or faintness, or swelling of the face, eyelids or lips.',
+    quote: 'Instruct patients to seek immediate medical attention for signs of severe hypersensitivity reaction such as chest tightness; shortness of breath; wheezing; dizziness or faintness; or swelling of the face, eyelids, or lips',
+  },
+  heart: {
+    source: 'label',
+    say: 'Get medical help right away if you faint, or have an irregular heartbeat or chest pain.',
+    quote: 'If you faint (lose consciousness), or have an irregular heartbeat or chest pain during treatment with Oxaliplatin Injection, get medical help right away',
   },
   swallowing: {
     source: 'acsChemo',
     say: 'Contact your care team right away for swelling of the mouth or throat, severe itching or trouble swallowing.',
-    quote: 'An allergic reaction, such as swelling of the mouth or throat, severe itching, or trouble swallowing',
+    quote: 'Contact your cancer care team right away if you have any of the following symptoms:',
+    also: ['An allergic reaction, such as swelling of the mouth or throat, severe itching, or trouble swallowing'],
   },
   nerveSigns: {
     source: 'label',
     say: 'Tell your doctor right away about trouble breathing, swallowing or saying words, a tight jaw, odd feelings in your tongue, or chest pressure.',
-    quote: 'trouble breathing, swallowing, or saying words, jaw tightness, odd feelings in your tongue, or chest pressure',
+    quote: 'Tell your doctor right away if you get any signs of nerve problems, including:',
+    also: ['trouble breathing, swallowing, or saying words, jaw tightness, odd feelings in your tongue, or chest pressure'],
   },
   allergy: {
     source: 'label',
-    say: 'Call your doctor right away for rash, flushed face, hives, itching, swollen lips, tongue, face or eyelids, wheezing, sudden cough, dizziness or faintness, sweating or chest pain.',
+    say: 'Call your doctor right away for rash, flushed face, hives, itching, sudden cough or sweating.',
     quote: 'Call your doctor right away if you have any of the following signs or symptoms of an allergic reaction: rash flushed face hives itching swelling of your lips or tongue, face or eyelids wheezing sudden cough dizziness or feel faint sweating chest pain',
   },
   nerveAny: {
     source: 'label',
     say: 'Tell your doctor right away about any sign of nerve problems, including tingling, burning, numbness, or being very sensitive to cold.',
-    quote: 'Tell your doctor right away if you get any signs of nerve problems, including: very sensitive to cold temperatures and cold objects',
+    quote: 'Tell your doctor right away if you get any signs of nerve problems, including:',
+    also: ['very sensitive to cold temperatures and cold objects', 'pain, tingling, burning (pins and needles, numb feeling) in your hands, feet, or around your mouth or throat'],
   },
   boxed: {
     source: 'medline',

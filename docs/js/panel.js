@@ -1,5 +1,5 @@
 // Beside the chart: the errand you picked, or the list of errands.
-import { localParts, formatTemp } from './core.js';
+import { localParts, formatTemp, inColdWindow } from './core.js';
 import { PRESETS } from './plan.js';
 import { TYPES, ERRAND_DETAIL } from './content.js';
 import { h, claim, claimList, weekday, monthDay, longDate, hourLabel } from './dom.js';
@@ -47,17 +47,26 @@ function mildestBlock(ctx, errand, actions) {
   const suggestion = ctx.suggestion?.id === errand.id ? ctx.suggestion : null;
   let result = null;
   if (suggestion) {
-    if (!suggestion.result) {
-      result = h('p', { class: 'result' }, 'No hour fits. Try a wider time range or another day.');
-    } else {
-      const p = localParts(suggestion.result.start, ctx.plan.place.tz);
-      result = h('div', { class: 'result' },
+    const { best, coldOption } = suggestion;
+    const offer = (found, { note, label, primary }) => {
+      const p = localParts(found.start, ctx.plan.place.tz);
+      return h('div', { class: `result${primary ? '' : ' warn'}` },
         h('p', {}, h('strong', {}, `${weekday(p.date)}, ${hourLabel(p.hour)}`),
-          ` is the mildest. It still feels like ${formatTemp(suggestion.result.min, ctx.prefs.unit)}${ctx.prefs.unit}, so get ready for cold.`),
-        suggestion.result.start === errand.start
+          ` ${note} It feels like ${formatTemp(found.min, ctx.prefs.unit)}${ctx.prefs.unit}, so get ready for cold.`),
+        inColdWindow(p.date, ctx.plan) ? h('p', {}, h('strong', {}, 'This is one of your cold days.')) : null,
+        found.start === errand.start
           ? h('p', {}, 'Your errand is already there.')
-          : h('button', { type: 'button', class: 'primary', 'data-focus': 'apply', onclick: () => actions.move(errand.id, p.date, p.hour) }, 'Move it there'));
-    }
+          : h('button', { type: 'button', class: primary ? 'primary' : '', 'data-focus': primary ? 'apply' : 'apply-cold', onclick: () => actions.move(errand.id, p.date, p.hour) }, label));
+    };
+    const outside = suggestion.scope === 'any' ? 'is the mildest outside your cold days.' : 'is the mildest.';
+    result = [
+      best ? offer(best, { note: outside, label: 'Move it there', primary: true }) : null,
+      coldOption ? offer(coldOption, {
+        note: best ? 'is milder, but it falls in your cold days.' : 'is the only choice, and it falls in your cold days.',
+        label: 'Move to this cold day', primary: false,
+      }) : null,
+      !best && !coldOption ? h('p', { class: 'result' }, 'No hour fits. Try a wider time range or another day.') : null,
+    ];
   }
   return h('section', {},
     h('h3', {}, 'Find the mildest hour'),
@@ -65,6 +74,7 @@ function mildestBlock(ctx, errand, actions) {
     h('div', { class: 'buttons' },
       h('button', { type: 'button', 'data-focus': 'find-day', onclick: () => actions.find(errand.id, 'day') }, 'Same day'),
       h('button', { type: 'button', 'data-focus': 'find-any', onclick: () => actions.find(errand.id, 'any') }, 'Any of 7 days')),
+    h('p', { class: 'help' }, '“Any of 7 days” looks outside your cold days first.'),
     h('div', { 'aria-live': 'polite' }, result));
 }
 

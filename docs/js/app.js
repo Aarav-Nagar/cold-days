@@ -18,6 +18,7 @@ const ctx = {
   suggestion: null,
   showNight: false,
   draft: null,
+  get hasSaved() { return this.plan.isExample && store.savedPlan() !== null; },
   get now() { return Date.now() / 1000; },
   get days() { return dateRange(store.todayIn(this.plan.place.tz), 7); },
 };
@@ -121,8 +122,8 @@ const actions = {
   },
   find(id, scope) {
     const errand = errandById(id);
-    const result = mildestFor(errand, ctx.forecast.hours, { tz: ctx.plan.place.tz, days: ctx.days, now: ctx.now, scope, plan: ctx.plan });
-    ctx.suggestion = { id, scope, result };
+    const found = mildestFor(errand, ctx.forecast.hours, { tz: ctx.plan.place.tz, days: ctx.days, now: ctx.now, scope, plan: ctx.plan });
+    ctx.suggestion = { id, scope, ...found };
     render();
   },
   window(id, from, to) {
@@ -157,7 +158,9 @@ const actions = {
     const p = ctx.plan;
     ctx.draft = {
       infusionDate: p.isExample ? '' : p.infusionDate,
-      cycleDays: p.cycleDays, windowDays: p.windowDays, place: p.place,
+      cycleDays: p.cycleDays, windowDays: p.windowDays,
+      // A new plan has no place until one is picked, so nobody gets another city's weather by accident.
+      place: p.isExample ? null : p.place,
     };
     render();
     $('.setup')?.scrollIntoView({ block: 'start' });
@@ -181,6 +184,12 @@ const actions = {
   },
   showExample() {
     ctx.plan = exampleState(store.todayIn(CHICAGO.tz));
+    ctx.selected = null;
+    ctx.draft = null;
+    reload();
+  },
+  restore() {
+    ctx.plan = store.loadPlan();
     ctx.selected = null;
     ctx.draft = null;
     reload();

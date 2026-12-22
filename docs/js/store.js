@@ -27,7 +27,8 @@ export const savePrefs = (prefs) => write(KEYS.prefs, prefs);
 export const loadDiary = () => read(KEYS.diary, []);
 export const saveDiary = (entries) => write(KEYS.diary, entries);
 
-export function loadPlan() {
+/** The person's own plan, or null if they have not made one. */
+export function savedPlan() {
   const saved = read(KEYS.plan, null);
   if (saved && isValidDate(saved.infusionDate) && saved.place?.tz && Array.isArray(saved.errands)) {
     // Errands from days that have passed are dropped.
@@ -35,8 +36,10 @@ export function loadPlan() {
     saved.errands = saved.errands.filter((e) => localParts(e.start, saved.place.tz).date >= today);
     return saved;
   }
-  return exampleState(todayIn(CHICAGO.tz));
+  return null;
 }
+
+export const loadPlan = () => savedPlan() ?? exampleState(todayIn(CHICAGO.tz));
 
 export function savePlan(plan) {
   if (!plan.isExample) write(KEYS.plan, plan);

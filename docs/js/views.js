@@ -1,6 +1,6 @@
 // Around the house, the symptom diary and the printed pages.
 import { addDays, localParts, treatmentDay, inColdWindow, formatTemp } from './core.js';
-import { HOUSE, SYMPTOMS, TRIGGERS, STRENGTHS, DURATIONS, LEVELS, URGENT_CLAIMS, urgencyOf } from './content.js';
+import { HOUSE, SYMPTOMS, TRIGGERS, STRENGTHS, DURATIONS, LEVELS, URGENT_CLAIMS, DO_NOT_GUESS, urgencyOf } from './content.js';
 import { CLAIMS, SOURCES, READ_DATE } from './sources.js';
 import { h, claimList, weekday, monthDay, longDate, hourLabel } from './dom.js';
 import { describeErrand } from './chart.js';
@@ -12,7 +12,8 @@ export function renderHouse(root) {
     h('div', { class: 'rooms' }, HOUSE.map((spot, i) => h('details', { open: i === 0 },
       h('summary', {}, h('span', { class: 'room' }, spot.name), h('span', { class: 'coldwhat' }, spot.cold)),
       claimList(spot.claims),
-      h('p', { class: 'ours' }, h('strong', {}, 'Our idea, not medical advice: '), spot.idea)))));
+      h('p', { class: 'ours' }, h('strong', {}, 'Our idea, not medical advice: '), spot.idea)))),
+    h('p', { class: 'ours' }, 'The sources name car doors, mailboxes, steering wheels and “most metals”. Other objects listed here are our own examples.'));
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -33,8 +34,9 @@ function alertBox(ids) {
   const level = urgencyOf(ids);
   if (!level) return null;
   return h('div', { class: `alert ${level}` },
-    h('h3', {}, level === 'emergency' ? 'Get emergency help now. Call 911 or your local emergency number.' : LEVELS[level]),
-    claimList(level === 'emergency' ? [...URGENT_CLAIMS.emergency] : URGENT_CLAIMS[level]),
+    h('h3', {}, level === 'emergency' ? 'Get medical help right away. If you cannot breathe well, call 911.' : LEVELS[level]),
+    claimList(URGENT_CLAIMS[level]),
+    level === 'nerve' ? null : h('p', {}, h('strong', {}, DO_NOT_GUESS)),
     level === 'emergency' ? h('p', {}, 'Do not stay here to fill in the diary. Get help first.') : null);
 }
 
@@ -42,7 +44,7 @@ export function renderDiary(root, ctx, actions) {
   const picked = new Set();
   const alert = h('div', { role: 'alert' });
   const symptomBox = (level) => h('fieldset', { class: `symptoms ${level}` },
-    h('legend', {}, level === 'emergency' ? 'Emergency signs' : level === 'call' ? 'Call right away' : 'Nerve feelings'),
+    h('legend', {}, level === 'emergency' ? 'Get help now' : level === 'call' ? 'Call right away' : 'Nerve feelings'),
     SYMPTOMS.filter((s) => s.level === level).map((s) => h('label', { class: 'check' },
       h('input', { type: 'checkbox', name: 'symptom', value: s.id, onchange: (e) => {
         if (e.target.checked) picked.add(s.id); else picked.delete(s.id);
@@ -119,6 +121,8 @@ function helpBox(ctx) {
     h('ul', {},
       h('li', {}, CLAIMS.breathing911.say),
       h('li', {}, CLAIMS.emergency.say),
+      h('li', {}, CLAIMS.severe.say),
+      h('li', {}, CLAIMS.heart.say),
       h('li', {}, CLAIMS.swallowing.say),
       h('li', {}, CLAIMS.nerveSigns.say)),
     h('p', { class: 'phone' }, 'Care team phone: ', ctx.prefs.phone || '______________________'));
@@ -133,12 +137,17 @@ const printFoot = (ctx, ids) => {
 
 export function fridgeCard(ctx) {
   const ranges = coldRanges(ctx.plan, ctx.days[0]).slice(0, 2);
-  const ids = ['food', 'drinks', 'ice', 'fridge', 'cover', 'metal', 'breathing911', 'emergency', 'swallowing', 'nerveSigns'];
+  const expected = ([start]) => treatmentDay(start, ctx.plan)?.expected;
+  const ids = ['food', 'drinks', 'ice', 'fridge', 'cover', 'metal', 'breathing911', 'emergency', 'severe', 'heart', 'swallowing', 'nerveSigns'];
   return h('article', { class: 'sheet card' },
     h('h2', {}, 'Cold days'),
     h('p', { class: 'ranges' }, ranges.length
-      ? ranges.map(([a, b]) => h('strong', {}, `${weekday(a)} ${monthDay(a)} to ${weekday(b)} ${monthDay(b)}`))
+      ? ranges.map((range) => {
+        const [a, b] = range;
+        return h('strong', {}, `${weekday(a)} ${monthDay(a)} to ${weekday(b)} ${monthDay(b)}${expected(range) ? ' (expected)' : ''}`);
+      })
       : h('strong', {}, 'No cold days set in the next four weeks')),
+    ranges.some(expected) ? h('p', {}, 'Expected dates assume your treatment stays on schedule.') : null,
     h('ul', { class: 'big' },
       h('li', {}, 'Gloves on before the fridge or freezer.'),
       h('li', {}, 'Warm or room-temperature drinks. No ice.'),
@@ -170,7 +179,7 @@ export function planSheet(ctx) {
       }))),
     helpBox(ctx),
     h('p', { class: 'fine' }, 'Weather data by Open-Meteo.com (CC BY 4.0).'),
-    printFoot(ctx, ['breathing911', 'emergency', 'swallowing', 'nerveSigns']));
+    printFoot(ctx, ['breathing911', 'emergency', 'severe', 'heart', 'swallowing', 'nerveSigns']));
 }
 
 export function summarySheet(ctx) {
@@ -193,7 +202,7 @@ export function summarySheet(ctx) {
     all.length > shown.length ? h('p', {}, `${all.length - shown.length} older entries are not on this page.`) : null,
     h('p', {}, 'Questions for my team: ____________________________________________'),
     helpBox(ctx),
-    printFoot(ctx, ['breathing911', 'emergency', 'swallowing', 'nerveSigns']));
+    printFoot(ctx, ['breathing911', 'emergency', 'severe', 'heart', 'swallowing', 'nerveSigns']));
 }
 
 export function renderPrint(root, ctx, actions) {
