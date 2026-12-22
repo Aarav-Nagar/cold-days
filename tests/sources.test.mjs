@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLAIMS, SOURCES, READ_DATE } from '../docs/js/sources.js';
-import { TYPES, ERRAND_DETAIL, HOUSE, SYMPTOMS, URGENT_CLAIMS, urgencyOf } from '../docs/js/content.js';
+import { TYPES, ERRAND_DETAIL, HOUSE, SIGNS, SIGN_GROUPS, urgencyOf } from '../docs/js/content.js';
 import { PRESETS } from '../docs/js/plan.js';
 
 test('every claim has wording, a quote and a dated https source', () => {
@@ -18,7 +18,7 @@ test('every claim id used by the app exists', () => {
     ...Object.values(TYPES).flatMap((t) => t.claims),
     ...Object.values(ERRAND_DETAIL).flatMap((e) => e.claims ?? []),
     ...HOUSE.flatMap((h) => h.claims),
-    ...Object.values(URGENT_CLAIMS).flat(),
+    ...SIGNS.flatMap((s) => s.claims),
   ];
   for (const id of used) assert.ok(CLAIMS[id], `unknown claim ${id}`);
 });
@@ -35,13 +35,19 @@ test('app wording never calls a time or temperature safe', () => {
   assert.doesNotMatch(text, /\bsafe\b|\bsafely\b|risk score|probability/i);
 });
 
-test('breathing trouble outranks everything, and swallowing means call the care team', () => {
+test('each warning sign has exactly one answer', () => {
+  assert.equal(new Set(SIGNS.map((s) => s.id)).size, SIGNS.length);
+  assert.equal(new Set(SIGNS.map((s) => s.label)).size, SIGNS.length);
+  assert.ok(SIGNS.every((s) => s.group in SIGN_GROUPS && s.claims.length));
+  assert.deepEqual(Object.keys(SIGN_GROUPS), ['emergency', 'call']);
+});
+
+test('the more urgent group wins, and swallowing alone means call the care team', () => {
   assert.equal(urgencyOf(['numb', 'breathing', 'swallowing']), 'emergency');
   assert.equal(urgencyOf(['swallowing']), 'call');
-  assert.equal(urgencyOf(['numb']), 'nerve');
+  assert.equal(urgencyOf(['numb']), 'call');
   assert.equal(urgencyOf([]), null);
-  for (const id of ['chestTight', 'chestPain', 'wheezing', 'swelling', 'dizzy', 'heartbeat']) {
+  for (const id of ['closing', 'chest', 'wheezing', 'swelling', 'dizzy', 'heartbeat']) {
     assert.equal(urgencyOf([id]), 'emergency', id);
   }
-  assert.ok(SYMPTOMS.every((s) => ['emergency', 'call', 'nerve'].includes(s.level)));
 });

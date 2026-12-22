@@ -1,0 +1,3 @@
+Cold Days changes one glyph in atkinson-next-latin.woff2: the zero is redrawn
+without its slash (from the capital O outline) so that small numbers are easier
+to read.

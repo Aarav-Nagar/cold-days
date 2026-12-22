@@ -1,6 +1,7 @@
 // Around the house, the symptom diary and the printed pages.
 import { addDays, localParts, treatmentDay, inColdWindow, formatTemp } from './core.js';
-import { HOUSE, SYMPTOMS, TRIGGERS, STRENGTHS, DURATIONS, LEVELS, URGENT_CLAIMS, DO_NOT_GUESS, urgencyOf } from './content.js';
+import { HOUSE, SIGNS, SIGN_GROUPS, TRIGGERS, STRENGTHS, DURATIONS, DO_NOT_GUESS, signLabel, urgencyOf } from './content.js';
+import { helpGroups, sourceLine } from './help.js';
 import { CLAIMS, SOURCES, READ_DATE } from './sources.js';
 import { h, claimList, weekday, monthDay, longDate, hourLabel } from './dom.js';
 import { describeErrand } from './chart.js';
@@ -23,7 +24,7 @@ const stamp = (value) => {
   const [hour, minute] = time.split(':').map(Number);
   return `${weekday(date)} ${monthDay(date)}, ${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`;
 };
-const symptomNames = (ids) => ids.map((id) => SYMPTOMS.find((s) => s.id === id)?.label ?? id).join(', ');
+const symptomNames = (ids) => ids.map(signLabel).join(', ');
 
 export function phoneField(ctx, actions) {
   const input = h('input', { type: 'tel', autocomplete: 'off', name: 'careteam', value: ctx.prefs.phone, 'data-focus': 'phone', onchange: () => actions.setPhone(input.value) });
@@ -33,19 +34,20 @@ export function phoneField(ctx, actions) {
 function alertBox(ids) {
   const level = urgencyOf(ids);
   if (!level) return null;
+  const picked = SIGNS.filter((s) => s.group === level && ids.includes(s.id));
   return h('div', { class: `alert ${level}` },
-    h('h3', {}, level === 'emergency' ? 'Get medical help right away. If you cannot breathe well, call 911.' : LEVELS[level]),
-    claimList(URGENT_CLAIMS[level]),
-    level === 'nerve' ? null : h('p', {}, h('strong', {}, DO_NOT_GUESS)),
-    level === 'emergency' ? h('p', {}, 'Do not stay here to fill in the diary. Get help first.') : null);
+    h('h3', {}, SIGN_GROUPS[level].title),
+    h('ul', {}, picked.map((s) => h('li', {}, s.label))),
+    level === 'emergency' ? h('p', {}, h('strong', {}, DO_NOT_GUESS), ' Do not stay here to fill in the diary.') : null,
+    sourceLine(level));
 }
 
 export function renderDiary(root, ctx, actions) {
   const picked = new Set();
   const alert = h('div', { role: 'alert' });
   const symptomBox = (level) => h('fieldset', { class: `symptoms ${level}` },
-    h('legend', {}, level === 'emergency' ? 'Get help now' : level === 'call' ? 'Call right away' : 'Nerve feelings'),
-    SYMPTOMS.filter((s) => s.level === level).map((s) => h('label', { class: 'check' },
+    h('legend', {}, level === 'emergency' ? 'Emergency signs' : 'Call your care team'),
+    SIGNS.filter((s) => s.group === level).map((s) => h('label', { class: 'check' },
       h('input', { type: 'checkbox', name: 'symptom', value: s.id, onchange: (e) => {
         if (e.target.checked) picked.add(s.id); else picked.delete(s.id);
         alert.replaceChildren(...[alertBox([...picked])].filter(Boolean));
@@ -70,7 +72,7 @@ export function renderDiary(root, ctx, actions) {
     });
   } },
     h('p', { class: 'field-title' }, 'What did you feel?'),
-    h('div', { class: 'symptom-groups' }, symptomBox('emergency'), symptomBox('call'), symptomBox('nerve'), alert),
+    h('div', { class: 'symptom-groups' }, symptomBox('emergency'), symptomBox('call'), alert),
     h('label', {}, 'When', when),
     h('label', {}, 'What set it off', trigger),
     strength,
@@ -79,24 +81,26 @@ export function renderDiary(root, ctx, actions) {
     error,
     h('button', { type: 'submit', class: 'primary' }, 'Save to diary'));
 
-  const entries = [...ctx.diary].sort((a, b) => b.when.localeCompare(a.when));
+  const example = ctx.exampleEntries;
+  const entries = [...(example ?? ctx.diary)].sort((a, b) => b.when.localeCompare(a.when));
   root.replaceChildren(...[
     h('h2', {}, 'Symptom diary'),
     h('p', { class: 'lead' }, 'Note what happened, then bring a printed page to your care team. The diary is kept only in this browser. It is not sent to anyone, so your care team does not see it until you show it.'),
     ctx.lastSaved ? alertBox(ctx.lastSaved) : null,
     h('div', { class: 'two' }, form,
       h('div', {},
-        h('h3', {}, 'Saved entries'),
+        h('h3', {}, example ? 'Example entries (made up)' : 'Saved entries'),
+        example ? h('p', {}, 'These show what a diary could look like. They belong to Rosa, who is not a real person, and are not saved. Your first entry replaces them.') : null,
         ctx.undo ? h('p', { class: 'undo' }, 'Entry deleted. ', h('button', { type: 'button', 'data-focus': 'undo', onclick: actions.undoDelete }, 'Undo')) : null,
         entries.length
           ? h('ul', { class: 'entries' }, entries.map((e) => h('li', {},
-            h('p', {}, h('strong', {}, stamp(e.when)), ` ${symptomNames(e.symptoms)}.`),
+            h('p', {}, e.madeUp ? h('span', { class: 'madeup' }, 'Made up') : null, h('strong', {}, stamp(e.when)), ` ${symptomNames(e.symptoms)}.`),
             h('p', {}, `${e.strength}. Lasted: ${e.duration}. Set off by: ${e.trigger}.`),
             e.note ? h('p', {}, e.note) : null,
-            h('button', { type: 'button', class: 'quiet', 'aria-label': `Delete entry from ${stamp(e.when)}`, onclick: () => actions.deleteEntry(e.id) }, 'Delete'))))
+            e.madeUp ? null : h('button', { type: 'button', class: 'quiet', 'aria-label': `Delete entry from ${stamp(e.when)}`, onclick: () => actions.deleteEntry(e.id) }, 'Delete'))))
           : h('p', {}, 'Nothing saved yet.'),
         phoneField(ctx, actions),
-        h('button', { type: 'button', class: 'primary', 'data-focus': 'print-summary', onclick: () => actions.print('summary') }, 'Print summary for care team'),
+        h('button', { type: 'button', class: 'primary', 'data-focus': 'print-summary', onclick: () => actions.print('summary') }, example ? 'Print the example summary' : 'Print summary for care team'),
         h('button', { type: 'button', class: 'quiet', 'data-focus': 'forget', onclick: actions.forget },
           ctx.confirmForget ? 'Tap again to delete everything saved' : 'Delete everything saved'))),
   ].filter(Boolean));
@@ -117,28 +121,26 @@ export function coldRanges(plan, today, span = 28) {
 
 function helpBox(ctx) {
   return h('div', { class: 'card-help' },
-    h('h3', {}, 'Get help'),
-    h('ul', {},
-      h('li', {}, CLAIMS.breathing911.say),
-      h('li', {}, CLAIMS.emergency.say),
-      h('li', {}, CLAIMS.severe.say),
-      h('li', {}, CLAIMS.heart.say),
-      h('li', {}, CLAIMS.swallowing.say),
-      h('li', {}, CLAIMS.nerveSigns.say)),
+    helpGroups(),
     h('p', { class: 'phone' }, 'Care team phone: ', ctx.prefs.phone || '______________________'));
 }
 
-const printFoot = (ctx, ids) => {
+const printFoot = (ids, isExample) => {
   const sources = [...new Set(ids.map((id) => CLAIMS[id].source))].map((key) => SOURCES[key].short);
   return h('p', { class: 'fine' },
-    `A planning aid, not medical advice. Your care team’s instructions come first. Sources, read ${monthDay(READ_DATE)}, ${READ_DATE.slice(0, 4)}: ${sources.join('; ')}.`,
-    ctx.plan.isExample ? ' This is an example for a made-up person.' : '');
+    'A planning aid, not medical advice. Your care team’s instructions come first. ',
+    sources.length ? `Tips from: ${sources.join('; ')}. ` : '',
+    `Pages read ${monthDay(READ_DATE)}, ${READ_DATE.slice(0, 4)}.`,
+    isExample ? ' This is an example for a made-up person.' : '');
 };
+
+const windowNote = (plan) =>
+  `Cold days counted: infusion day and the ${plan.windowDays} days after it. Use the number your care team gave you.`
+  + (plan.windowDays === 5 ? ' Five is what MedlinePlus says, on a page last reviewed in 2010.' : '');
 
 export function fridgeCard(ctx) {
   const ranges = coldRanges(ctx.plan, ctx.days[0]).slice(0, 2);
   const expected = ([start]) => treatmentDay(start, ctx.plan)?.expected;
-  const ids = ['food', 'drinks', 'ice', 'fridge', 'cover', 'metal', 'breathing911', 'emergency', 'severe', 'heart', 'swallowing', 'nerveSigns'];
   return h('article', { class: 'sheet card' },
     h('h2', {}, 'Cold days'),
     h('p', { class: 'ranges' }, ranges.length
@@ -147,7 +149,7 @@ export function fridgeCard(ctx) {
         return h('strong', {}, `${weekday(a)} ${monthDay(a)} to ${weekday(b)} ${monthDay(b)}${expected(range) ? ' (expected)' : ''}`);
       })
       : h('strong', {}, 'No cold days set in the next four weeks')),
-    ranges.some(expected) ? h('p', {}, 'Expected dates assume your treatment stays on schedule.') : null,
+    h('p', { class: 'fine' }, windowNote(ctx.plan), ranges.some(expected) ? ' Expected dates assume your treatment stays on schedule.' : ''),
     h('ul', { class: 'big' },
       h('li', {}, 'Gloves on before the fridge or freezer.'),
       h('li', {}, 'Warm or room-temperature drinks. No ice.'),
@@ -155,7 +157,7 @@ export function fridgeCard(ctx) {
       h('li', {}, 'Scarf over mouth and nose outside.'),
       h('li', {}, 'Gloves for car doors, mailboxes and other metal.')),
     helpBox(ctx),
-    printFoot(ctx, ids));
+    printFoot(['food', 'drinks', 'ice', 'fridge', 'cover', 'metal'], ctx.plan.isExample));
 }
 
 export function planSheet(ctx) {
@@ -174,35 +176,46 @@ export function planSheet(ctx) {
           h('td', {}, t ? `Day ${t.day}${t.expected ? ' (expected cycle)' : ''}` : 'Before infusion', inColdWindow(date, ctx.plan) ? h('strong', {}, ' Avoid cold') : null),
           h('td', {}, errands.length ? h('ul', {}, errands.map((e) => {
             const info = describeErrand(ctx, e);
-            return h('li', {}, `${hourLabel(info.hour)} ${e.name}: ${info.weather ? `feels like ${formatTemp(info.weather.min, ctx.prefs.unit)}${ctx.prefs.unit}` : 'no forecast'}${e.handedOff ? ', someone else' : ''}`);
+            return h('li', {}, `${hourLabel(info.hour)} ${e.name}${info.temp ? `: ${info.temp}` : ''}${e.handedOff ? ', someone else' : ''}`);
           })) : 'None'));
       }))),
+    h('p', { class: 'fine' }, windowNote(ctx.plan), ' Weather data by Open-Meteo.com (CC BY 4.0).'),
     helpBox(ctx),
-    h('p', { class: 'fine' }, 'Weather data by Open-Meteo.com (CC BY 4.0).'),
-    printFoot(ctx, ['breathing911', 'emergency', 'severe', 'heart', 'swallowing', 'nerveSigns']));
+    printFoot([], ctx.plan.isExample));
 }
 
+/**
+ * One page for the care team. A real diary prints with the person's own plan, never
+ * with the example's dates; without a plan, treatment details are left out.
+ */
 export function summarySheet(ctx) {
-  const all = [...ctx.diary].sort((a, b) => b.when.localeCompare(a.when));
-  const shown = all.slice(0, 10);
-  const { plan } = ctx;
-  return h('article', { class: 'sheet summary' },
+  const example = ctx.exampleEntries;
+  const plan = example ? ctx.examplePlan : ctx.ownPlan;
+  // The example's entries reach back into the cycle before the one on screen.
+  const dayPlan = example ? { ...plan, infusionDate: addDays(plan.infusionDate, -plan.cycleDays) } : plan;
+  const all = [...(example ?? ctx.diary)].sort((a, b) => a.when.localeCompare(b.when));
+  const shown = all.slice(-10);
+  const rows = shown.map((e) => {
+    const t = dayPlan ? treatmentDay(e.when.slice(0, 10), dayPlan) : null;
+    return h('tr', {},
+      h('th', { scope: 'row' }, stamp(e.when), t ? h('span', { class: 'dayno' }, `Day ${t.day}`) : null),
+      h('td', {}, h('strong', {}, symptomNames(e.symptoms)), h('br'), `${e.strength}. Lasted: ${e.duration}. Set off by: ${e.trigger}.`),
+      h('td', {}, e.note.slice(0, 120)));
+  });
+  // Spare rows to write in by hand.
+  for (let i = rows.length; i < 7; i++) rows.push(h('tr', { class: 'blank' }, h('th', {}), h('td', {}), h('td', {})));
+  return h('article', { class: shown.length > 6 ? 'sheet summary dense' : 'sheet summary' },
     h('h2', {}, 'Symptom summary for my care team'),
+    example ? h('p', { class: 'samplemark' }, 'Example only. A made-up person and made-up entries.') : null,
     h('p', {}, 'Name: ______________________   Printed: ', `${monthDay(ctx.days[0])}, ${ctx.days[0].slice(0, 4)}`),
-    h('p', {}, plan.isExample ? 'Example plan for a made-up person. ' : '',
-      `Infusion date entered: ${monthDay(plan.infusionDate)}. Every ${plan.cycleDays} days. Cold days used: day 0 to day ${plan.windowDays}.`),
-    shown.length ? h('table', {},
-      h('thead', {}, h('tr', {}, ['When', 'What I felt', 'How strong', 'How long', 'Set off by', 'Note'].map((t) => h('th', { scope: 'col' }, t)))),
-      h('tbody', {}, shown.map((e) => {
-        const t = treatmentDay(e.when.slice(0, 10), plan);
-        return h('tr', {},
-          h('th', { scope: 'row' }, stamp(e.when), t ? ` (day ${t.day})` : ''),
-          [symptomNames(e.symptoms), e.strength, e.duration, e.trigger, e.note.slice(0, 120)].map((v) => h('td', {}, v)));
-      }))) : h('p', {}, 'No entries saved.'),
+    plan ? h('p', {}, `Most recent infusion entered: ${monthDay(plan.infusionDate)}. Every ${plan.cycleDays} days. Cold days used: day 0 to day ${plan.windowDays}.`) : null,
+    h('table', {},
+      h('thead', {}, h('tr', {}, ['When', 'What I felt', 'Note'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, rows)),
     all.length > shown.length ? h('p', {}, `${all.length - shown.length} older entries are not on this page.`) : null,
-    h('p', {}, 'Questions for my team: ____________________________________________'),
+    h('div', { class: 'questions' }, h('p', {}, h('strong', {}, 'Questions for my care team')), h('div'), h('div'), h('div')),
     helpBox(ctx),
-    printFoot(ctx, ['breathing911', 'emergency', 'severe', 'heart', 'swallowing', 'nerveSigns']));
+    printFoot([], Boolean(example)));
 }
 
 export function renderPrint(root, ctx, actions) {

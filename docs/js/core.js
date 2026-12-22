@@ -162,12 +162,13 @@ export const formatTemp = (celsius, unit) =>
 // Chart colours run from blue (colder) to sand (warmer). They describe the weather only:
 // no step on this scale is a safe or unsafe temperature.
 const STOPS = [
-  [-25, [132, 160, 196]],
-  [-10, [164, 190, 219]],
-  [0, [197, 217, 235]],
-  [8, [227, 236, 242]],
-  [16, [243, 236, 219]],
-  [28, [236, 214, 170]],
+  [-25, [126, 152, 204]],
+  [-12, [142, 175, 220]],
+  [-5, [168, 204, 234]],
+  [2, [200, 228, 240]],
+  [9, [232, 240, 226]],
+  [15, [250, 231, 178]],
+  [28, [243, 196, 140]],
 ];
 export function temperatureColor(celsius) {
   if (celsius === null || celsius === undefined) return null;

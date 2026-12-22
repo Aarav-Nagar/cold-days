@@ -1,20 +1,14 @@
 // The first screen: who the plan is for, the settings, the chart and the side panel.
 import { isValidDate, treatmentDay, addDays } from './core.js';
-import { URGENT_CLAIMS, DO_NOT_GUESS } from './content.js';
+import { helpGroups, reactionNote } from './help.js';
 import { h, claim, claimList, monthDay, longDate } from './dom.js';
-import { renderChart } from './chart.js';
+import { renderChart, isOutdoors } from './chart.js';
+import { SOURCES } from './sources.js';
 import { renderPanel, renderDock } from './panel.js';
 import { searchPlaces } from './weather.js';
 
 export function urgentBlock() {
-  return h('div', { class: 'urgent-list' },
-    h('h3', {}, 'Get medical help right away'),
-    claimList(URGENT_CLAIMS.emergency),
-    h('p', {}, h('strong', {}, DO_NOT_GUESS)),
-    h('h3', {}, 'Contact your care team right away'),
-    claimList(URGENT_CLAIMS.call.filter((id) => id !== 'breathing911')),
-    h('h3', {}, 'Tell your care team'),
-    claimList(['nerveAny', 'lasting']));
+  return h('div', { class: 'urgent-list' }, helpGroups(), reactionNote());
 }
 
 function setupForm(ctx, actions) {
@@ -82,8 +76,25 @@ function forecastLine(ctx, actions) {
       h('p', {}, h('strong', {}, 'Sample forecast, not real weather.'), ' The forecast service could not be reached.'),
       h('button', { type: 'button', 'data-focus': 'retry', onclick: actions.reload }, 'Try again'));
   }
-  return h('p', { class: 'status', role: 'status' }, `Forecast for ${ctx.plan.place.name.split(',')[0]}. `,
+  return h('p', { class: 'status', role: 'status' }, h('span', { class: 'long' }, `Forecast for ${ctx.plan.place.name.split(',')[0]}. `),
     h('a', { href: 'https://open-meteo.com/' }, 'Weather data by Open-Meteo.com'));
+}
+
+/** The number of cold days, where it can be seen and changed without opening setup. */
+function windowControl(ctx, actions) {
+  const n = ctx.plan.windowDays;
+  const step = (delta, label, sign) => h('button', {
+    type: 'button', 'aria-label': label, 'data-focus': `window${delta}`, onclick: () => actions.setWindow(n + delta),
+  }, sign);
+  return h('div', { class: 'window', role: 'group', 'aria-label': 'Cold days after each infusion' },
+    h('div', { class: 'stepper' },
+      h('span', { class: 'window-label' }, 'Avoid cold', h('span', { class: 'long' }, ' after infusion')),
+      step(-1, 'One cold day fewer', '−'),
+      h('output', { 'aria-live': 'polite' }, `${n} ${n === 1 ? 'day' : 'days'}`),
+      step(1, 'One cold day more', '+')),
+    h('p', {}, 'Use the number your care team gave you. ',
+      h('a', { href: SOURCES.medline.url, target: '_blank', rel: 'noopener' }, 'MedlinePlus'),
+      ' says five days; page last reviewed 2010.'));
 }
 
 function intro(ctx, actions) {
@@ -99,16 +110,27 @@ function intro(ctx, actions) {
   return h('div', { class: 'intro' },
     plan.isExample
       ? h('div', { class: 'who' },
-        h('p', {}, h('strong', {}, 'Example: Rosa, a made-up person in Chicago.'), ` ${sentence}`),
+        h('p', {}, h('strong', {}, 'Example: Rosa, a made-up person'), h('span', { class: 'long' }, ` in Chicago. ${sentence}`)),
         ctx.hasSaved
           ? h('button', { type: 'button', class: 'primary', 'data-focus': 'own', onclick: actions.restore }, 'Back to my plan')
           : h('button', { type: 'button', class: 'primary', 'data-focus': 'own', onclick: actions.openSetup }, 'Use my own dates'))
       : h('div', { class: 'who' },
         h('p', {}, h('strong', {}, `${plan.place.name.split(',')[0]}.`), ` ${sentence}`),
         h('button', { type: 'button', 'data-focus': 'own', onclick: actions.openSetup }, 'Change dates or place')),
+    windowControl(ctx, actions),
     h('details', { class: 'gethelp', open: ctx.helpOpen, ontoggle: (e) => { ctx.helpOpen = e.target.open; } },
-      h('summary', { 'data-focus': 'help' }, h('strong', {}, 'Trouble breathing? Call 911.'), ' More help'),
+      h('summary', { 'data-focus': 'help' }, h('strong', {}, 'Warning signs:'), ' when to call 911'),
       urgentBlock()));
+}
+
+function keyLine(ctx) {
+  const errand = ctx.plan.errands.find((e) => e.id === ctx.selected);
+  if (errand && isOutdoors(errand)) {
+    return h('p', { class: 'key' }, h('span', { class: 'ring' }), ` Mildest hour each day for ${errand.short.toLowerCase()}. `,
+      h('span', { class: 'ring dashed' }), ' Dashed on cold days. ', h('span', { class: 'ring strong' }), ' Mildest outside them.');
+  }
+  return h('p', { class: 'key' }, 'Colour is the “feels like” temperature, bluer is colder. Each day shows its high and low. ',
+    h('span', { class: 'swatch' }), ' Yellow: avoid cold.');
 }
 
 export function renderPlan(root, ctx, actions) {
@@ -124,9 +146,10 @@ export function renderPlan(root, ctx, actions) {
         h('div', { class: 'chart-head' },
           h('h2', { id: 'chart-title' }, 'Your next 7 days'),
           forecastLine(ctx, actions)),
-        h('p', { class: 'key' }, 'Numbers are “feels like”. ', h('span', { class: 'swatch' }), ' Yellow days: avoid cold. Drag an errand, or tap it, then tap an hour.'),
+        keyLine(ctx),
         chart,
         h('div', { class: 'under' },
+          h('button', { type: 'button', 'data-focus': 'numbers', 'aria-pressed': ctx.showNumbers ? 'true' : 'false', onclick: actions.toggleNumbers }, 'Show all numbers'),
           h('button', { type: 'button', 'data-focus': 'night', 'aria-pressed': ctx.showNight ? 'true' : 'false', onclick: actions.toggleNight },
             ctx.showNight ? 'Hide night hours' : 'Show night hours'),
           !ctx.plan.isExample ? h('button', { type: 'button', class: 'quiet', 'data-focus': 'example', onclick: actions.showExample }, 'See the example again') : null),

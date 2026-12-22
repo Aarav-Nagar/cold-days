@@ -3,7 +3,7 @@ import { localParts, formatTemp, inColdWindow } from './core.js';
 import { PRESETS } from './plan.js';
 import { TYPES, ERRAND_DETAIL } from './content.js';
 import { h, claim, claimList, weekday, monthDay, longDate, hourLabel } from './dom.js';
-import { describeErrand } from './chart.js';
+import { describeErrand, isOutdoors } from './chart.js';
 
 const hourOptions = (from, to, selected) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i).map((hour) =>
@@ -19,7 +19,7 @@ function errandList(ctx, actions) {
       const info = describeErrand(ctx, errand);
       return h('li', {}, h('button', { type: 'button', class: 'row', 'data-focus': `row-${errand.id}`, onclick: () => actions.select(errand.id, true) },
         h('span', { class: 'row-name' }, errand.name),
-        h('span', {}, `${weekday(info.date)} ${hourLabel(info.hour)}, ${info.temp}`),
+        h('span', {}, [`${weekday(info.date)} ${hourLabel(info.hour)}`, info.temp].filter(Boolean).join(', ')),
         errand.handedOff ? h('span', { class: 'note' }, 'Someone else will do it')
           : info.cold ? h('span', { class: 'flag' }, 'Cold day') : null));
     });
@@ -99,9 +99,10 @@ function detail(ctx, errand, actions) {
     h('button', { type: 'button', class: 'back', 'data-focus': 'back', onclick: () => actions.select(null) }, 'All errands'),
     h('h2', { tabindex: '-1', 'data-focus': 'detail-title' }, errand.name),
     h('p', { class: 'when' }, `${longDate(info.date)}, ${hourLabel(info.hour)}. `,
-      info.weather ? `Feels like ${formatTemp(info.weather.min, ctx.prefs.unit)}${ctx.prefs.unit} at the coldest.` : 'No forecast for this time yet.'),
+      !isOutdoors(errand) ? 'Indoors, so the weather does not change it.'
+        : info.weather ? `Feels like ${formatTemp(info.weather.min, ctx.prefs.unit)}${ctx.prefs.unit} at the coldest.` : 'No forecast for this time yet.'),
     window,
-    mildestBlock(ctx, errand, actions),
+    isOutdoors(errand) ? mildestBlock(ctx, errand, actions) : null,
     h('section', {},
       h('h3', {}, 'What is cold here, and how to get ready'),
       errand.types.map((type) => h('div', { class: 'kind' },
@@ -130,7 +131,7 @@ export function renderDock(ctx, actions) {
   if (!errand) return null;
   const info = describeErrand(ctx, errand);
   return h('div', { class: 'dock', role: 'region', 'aria-label': 'Picked errand' },
-    h('p', {}, h('strong', {}, errand.short), ` ${weekday(info.date)} ${hourLabel(info.hour)}, ${info.temp}. Tap an hour to move it.`),
+    h('p', {}, h('strong', {}, errand.short), ` ${[`${weekday(info.date)} ${hourLabel(info.hour)}`, info.temp].filter(Boolean).join(', ')}. Tap an hour to move it.`),
     h('div', { class: 'buttons' },
       h('button', { type: 'button', class: 'primary', 'data-focus': 'dock-more', onclick: actions.showPanel }, info.cold ? 'Cold day: options' : 'What to do'),
       h('button', { type: 'button', 'data-focus': 'dock-done', onclick: () => actions.select(null) }, 'Done')));

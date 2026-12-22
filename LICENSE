@@ -21,4 +21,4 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 The fonts in docs/fonts are Atkinson Hyperlegible Next, under the SIL Open Font
-License (docs/fonts/OFL.txt).
+License (docs/fonts/OFL.txt). The zero was changed; see docs/fonts/CHANGES.txt.

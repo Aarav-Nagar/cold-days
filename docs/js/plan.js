@@ -72,3 +72,32 @@ export function mildestFor(errand, hours, { tz, days, now, scope, plan }) {
   const cold = search(days[0], days.at(-1), (date) => inColdWindow(date, plan));
   return { best, coldOption: cold && (!best || cold.min > best.min) ? cold : null };
 }
+
+/**
+ * Start times to ring on the chart while an errand is picked up: the mildest on each
+ * day, and `best`, the mildest of all outside the cold days.
+ */
+export function mildestHints(errand, hours, options) {
+  const perDay = options.days
+    .map((date) => mildestFor({ ...errand, start: epochForLocal(date, 12, options.tz) }, hours, { ...options, scope: 'day' }).best)
+    .filter(Boolean)
+    .map((found) => found.start);
+  const best = mildestFor(errand, hours, { ...options, scope: 'any' }).best;
+  return { perDay, best: best?.start ?? null };
+}
+
+/**
+ * Made-up diary entries for the made-up person. They are shown, never saved.
+ * Day 0 of this cycle and two days of the cycle before it, so none is in the future.
+ */
+export function exampleDiary({ infusionDate, cycleDays }) {
+  const last = addDays(infusionDate, -cycleDays);
+  const entry = (n, date, time, signs, strength, duration, trigger, note) =>
+    ({ id: `made-up-${n}`, madeUp: true, when: `${date}T${time}`, symptoms: signs, strength, duration, trigger, note });
+  return [
+    entry(1, addDays(last, 1), '08:10', ['tingleHands'], 'Medium', 'A few minutes', 'Metal (car, keys, handle)', 'Touched the car door without gloves.'),
+    entry(2, addDays(last, 2), '12:30', ['tingleMouth', 'jaw'], 'Medium', 'A few minutes', 'Cold drink or food', 'Water from the fridge.'),
+    entry(3, addDays(last, 4), '17:45', ['numb'], 'A little', 'Under an hour', 'Cold air outside', 'Short walk to the mailbox.'),
+    entry(4, infusionDate, '16:20', ['coldPain', 'tingleHands'], 'A lot', 'A few minutes', 'Fridge or freezer', 'Took a frozen bag out.'),
+  ];
+}

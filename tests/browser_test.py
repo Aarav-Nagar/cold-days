@@ -100,7 +100,7 @@ def main_path(browser, url):
     dog.scroll_into_view_if_needed()
     dog.focus()
     page.keyboard.press('ArrowUp')
-    expect(cell(page, '2026-12-22', 17).locator('.errand')).to_have_text('Dog walk')
+    expect(cell(page, '2026-12-22', 17).locator('.errand')).to_contain_text('Dog walk')
     page.keyboard.press('ArrowRight')
     expect(cell(page, '2026-12-23', 17).locator('.errand', has_text='Dog walk')).to_be_focused()
     expect(page.locator('#live')).to_contain_text('moved to Wed 5 PM')
@@ -110,7 +110,7 @@ def main_path(browser, url):
     click(page.get_by_role('button', name='Same day'))
     expect(page.locator('#panel .result')).to_contain_text('Wed, 1 PM')
     click(page.get_by_role('button', name='Move it there'))
-    expect(cell(page, '2026-12-23', 13).locator('.errand')).to_have_text('Dog walk')
+    expect(cell(page, '2026-12-23', 13).locator('.errand')).to_contain_text('Dog walk')
 
     # "Any of 7 days" offers a day outside the cold days first.
     click(page.get_by_role('button', name='Any of 7 days'))
@@ -125,12 +125,12 @@ def main_path(browser, url):
     page.mouse.down()
     page.mouse.move(*centre(target), steps=12)
     page.mouse.up()
-    expect(target.locator('.errand')).to_have_text('Dog walk')
+    expect(target.locator('.errand')).to_contain_text('Dog walk')
 
     # Own dates and another city.
     click(page.get_by_role('button', name='Use my own dates'))
     page.get_by_label('Date of your most recent infusion').fill('2026-12-22')
-    page.get_by_label('Cold days after each infusion').fill('3')
+    page.get_by_role('spinbutton', name='Cold days after each infusion').fill('3')
     page.get_by_label('Search for your city').fill('Duluth')
     click(page.get_by_role('button', name='Show my chart'))
     expect(page.locator('.setup .error')).to_contain_text('Search for your city')
@@ -161,7 +161,7 @@ def main_path(browser, url):
     page.get_by_label('Trouble swallowing').check()
     expect(page.locator('.alert.call')).to_contain_text('care team right away')
     page.get_by_label('Trouble breathing').check()
-    expect(page.locator('.alert.emergency')).to_contain_text('call 911')
+    expect(page.locator('.alert.emergency')).to_contain_text('Call 911')
     click(page.get_by_role('button', name='Save to diary'))
     expect(page.locator('.entries li')).to_have_count(1)
     page.evaluate('window.print = () => {}')
@@ -183,7 +183,7 @@ def touch(browser, url):
     tag.tap()
     expect(page.locator('.dock')).to_contain_text('Bins')
     cell(page, '2026-12-24', 11).tap()
-    expect(cell(page, '2026-12-24', 11).locator('.errand')).to_have_text('Bins')
+    expect(cell(page, '2026-12-24', 11).locator('.errand')).to_contain_text('Bins')
 
     # A real finger drag, sent as touch events.
     tag = cell(page, '2026-12-24', 11).locator('.errand')
@@ -226,6 +226,93 @@ def narrow(browser, url):
     page.context.close()
 
 
+def print_sheet(page, button):
+    page.evaluate('window.print = () => {}')
+    click(page.get_by_role('button', name=button))
+
+
+def pages_in_pdf(page):
+    return page.pdf(prefer_css_page_size=True).count(b'/Type /Page\n')
+
+
+def assert_one_answer_per_sign(page, scope):
+    """Read the text as shown: no sign may be listed twice, in one group or across both."""
+    lists = [page.locator(f'{scope} .signgroup.{g} .signs li').all_text_contents() for g in ('emergency', 'call')]
+    assert lists[0] and lists[1], f'{scope}: a group is missing'
+    every = [t.strip().lower() for t in lists[0] + lists[1]]
+    assert len(every) == len(set(every)), f'{scope}: repeated sign in {every}'
+    for word in ('breathing', 'swallowing', 'swelling'):
+        assert sum(word in t for t in every) == 1, f'{scope}: "{word}" has more than one answer'
+
+
+def first_screen(browser, url):
+    page = open_page(browser, url, width=1440, height=900)
+    expect(page.locator('.for')).to_contain_text('oxaliplatin')
+    bottom = page.locator('tbody tr').last.bounding_box()
+    assert bottom['y'] + bottom['height'] <= 900, f'9 PM ends at {bottom["y"] + bottom["height"]}px'
+    for chip in page.locator('.errand').all():
+        box = chip.bounding_box()
+        assert box['height'] >= 47.5 and box['width'] >= 47.5 and box['y'] + box['height'] <= 900, box
+    assert page.locator('canvas.field').bounding_box()['width'] > 600
+
+    # The number of cold days is changed on the plan screen, next to the note about its source.
+    expect(page.locator('.window')).to_contain_text('2010')
+    expect(page.locator('thead th.cold')).to_have_count(5)
+    click(page.get_by_role('button', name='One cold day fewer'))
+    expect(page.locator('thead th.cold')).to_have_count(4)
+
+    # Picking an errand rings the mildest hours in the chart; the best ring avoids cold days.
+    click(page.locator('.errand', has_text='Bins'))
+    expect(page.locator('td.mildest')).to_have_count(1)
+    assert page.locator('td.mildest').get_attribute('data-date') >= '2026-12-26'
+    assert page.locator('td.mild').count() >= 4
+
+    page.locator('.gethelp summary').click()
+    assert_one_answer_per_sign(page, '.gethelp')
+    assert not page.errors, page.errors
+    page.context.close()
+
+
+def printing(browser, url):
+    page = open_page(browser, url)
+    page.goto(url + '#diary')
+    expect(page.locator('.entries li')).to_have_count(4)
+    expect(page.locator('.madeup')).to_have_count(4)
+    assert page.evaluate("localStorage.getItem('colddays.diary')") is None, 'example entries were stored'
+    print_sheet(page, 'Print the example summary')
+    expect(page.locator('#print-area')).to_contain_text('Example only')
+    assert_one_answer_per_sign(page, '#print-area')
+    assert pages_in_pdf(page) == 1
+
+    # A real entry while the example plan is showing must not borrow Rosa's dates.
+    page.get_by_label('Numbness').check()
+    click(page.get_by_role('button', name='Save to diary'))
+    expect(page.locator('.entries li')).to_have_count(1)
+    print_sheet(page, 'Print summary for care team')
+    text = page.locator('#print-area').text_content()
+    assert 'Numbness' in text and 'Made' not in text and 'made-up' not in text
+    assert 'infusion entered' not in text and 'Day 1' not in text, text
+
+    page.evaluate("""() => localStorage.setItem('colddays.diary', JSON.stringify(Array.from({length: 10}, (_, i) => ({
+        id: 'x' + i, when: `2026-12-${10 + i}T08:30`, symptoms: ['tingleHands', 'tingleMouth', 'coldPain'],
+        strength: 'Medium', duration: 'A few minutes', trigger: 'Metal (car, keys, handle)',
+        note: 'A long note that goes on about the fridge and the car door. '.repeat(2).slice(0, 120)}))))""")
+    page.reload()
+    expect(page.locator('.entries li')).to_have_count(10)
+    print_sheet(page, 'Print summary for care team')
+    expect(page.locator('#print-area .questions div')).to_have_count(3)
+    assert pages_in_pdf(page) == 1, 'summary spills onto a second page'
+
+    for button, view in (('Print fridge card', 'print'), ('Print 7-day plan', 'print')):
+        page.goto(f'{url}#{view}')
+        print_sheet(page, button)
+        assert_one_answer_per_sign(page, '#print-area')
+        assert pages_in_pdf(page) == 1, button
+        page.evaluate("document.querySelector('#print-area').replaceChildren()")
+    assert not page.errors, page.errors
+    page.context.close()
+
+
 def run():
     handler = functools.partial(Quiet, directory=str(DOCS))
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
@@ -235,7 +322,7 @@ def run():
         with sync_playwright() as p:
             browser = launch(p)
             try:
-                for check in (main_path, touch, offline, narrow):
+                for check in (first_screen, main_path, touch, printing, offline, narrow):
                     check(browser, url)
                     print('ok', check.__name__, flush=True)
             finally:

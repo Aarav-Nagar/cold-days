@@ -1,3 +1,5 @@
+import { CLAIMS } from './sources.js';
+
 // What is cold in each errand and each room, and which sourced sentences go with it.
 // `claims` are ids in sources.js. Everything else here is our own plain description or idea,
 // and the app labels it that way.
@@ -109,38 +111,43 @@ export const TRIGGERS = [
   'Cold air outside', 'Air conditioning or a draft', 'Not sure',
 ];
 
-export const LEVELS = {
-  emergency: 'Get medical help right away',
-  call: 'Contact your care team right away',
-  nerve: 'Tell your care team',
+/** Two answers only. Where sources differ, a sign goes in the more urgent group. */
+export const SIGN_GROUPS = {
+  emergency: { title: 'Call 911 or get emergency help now' },
+  call: { title: 'Call your care team right away' },
 };
 
-export const SYMPTOMS = [
-  { id: 'breathing', label: 'Trouble breathing or short of breath', level: 'emergency' },
-  { id: 'closing', label: 'Throat feels like it is closing', level: 'emergency' },
-  { id: 'chestTight', label: 'Chest tightness', level: 'emergency' },
-  { id: 'chestPain', label: 'Chest pain or pressure', level: 'emergency' },
-  { id: 'wheezing', label: 'Wheezing', level: 'emergency' },
-  { id: 'swelling', label: 'Swelling of lips, tongue, throat, face or eyelids', level: 'emergency' },
-  { id: 'dizzy', label: 'Dizzy, faint or passed out', level: 'emergency' },
-  { id: 'heartbeat', label: 'Irregular heartbeat', level: 'emergency' },
-  { id: 'swallowing', label: 'Trouble swallowing', level: 'call' },
-  { id: 'words', label: 'Trouble saying words', level: 'call' },
-  { id: 'jaw', label: 'Tight jaw', level: 'call' },
-  { id: 'tongue', label: 'Odd feeling in the tongue', level: 'call' },
-  { id: 'rash', label: 'Rash, hives or itching', level: 'call' },
-  { id: 'tingleHands', label: 'Tingling in hands or feet', level: 'nerve' },
-  { id: 'numb', label: 'Numbness', level: 'nerve' },
-  { id: 'tingleMouth', label: 'Tingling around the mouth or in the throat', level: 'nerve' },
-  { id: 'coldPain', label: 'Pain when touching something cold', level: 'nerve' },
+const sign = (id, group, label, claims) => ({ id, group, label, claims });
+
+/** Each sign appears once. `claims` are the sentences in sources.js that it comes from. */
+export const SIGNS = [
+  sign('breathing', 'emergency', 'Trouble breathing or short of breath', ['breathing911', 'emergency', 'severe']),
+  sign('closing', 'emergency', 'Throat feels like it is closing', ['emergency', 'boxed']),
+  sign('chest', 'emergency', 'Chest pain, pressure or tightness', ['emergency', 'severe', 'heart']),
+  sign('wheezing', 'emergency', 'Wheezing', ['severe']),
+  sign('swelling', 'emergency', 'Swelling of the face, eyelids, lips, tongue, mouth or throat', ['severe', 'swallowing']),
+  sign('dizzy', 'emergency', 'Dizzy, faint or passing out', ['severe', 'heart']),
+  sign('heartbeat', 'emergency', 'Irregular heartbeat', ['heart']),
+  sign('swallowing', 'call', 'Trouble swallowing', ['swallowing', 'nerveSigns']),
+  sign('words', 'call', 'Trouble saying words', ['nerveSigns']),
+  sign('hoarse', 'call', 'Hoarse voice', ['boxed']),
+  sign('jaw', 'call', 'Tight jaw', ['nerveSigns']),
+  sign('tongue', 'call', 'Odd feeling in the tongue', ['nerveSigns']),
+  sign('rash', 'call', 'Rash, hives, itching or flushed face', ['allergy']),
+  sign('cough', 'call', 'Sudden cough or sweating', ['allergy']),
+  sign('tingleHands', 'call', 'Tingling, burning or pain in hands or feet', ['nerveAny']),
+  sign('tingleMouth', 'call', 'Tingling around the mouth or in the throat', ['nerveAny']),
+  sign('numb', 'call', 'Numbness', ['nerveAny']),
+  sign('coldPain', 'call', 'Very sensitive to cold things', ['nerveAny']),
 ];
 
-/** Sourced sentences shown for each level of urgency. */
-export const URGENT_CLAIMS = {
-  emergency: ['breathing911', 'emergency', 'severe', 'heart', 'anyTime'],
-  call: ['breathing911', 'swallowing', 'boxed', 'nerveSigns', 'allergy'],
-  nerve: ['nerveAny'],
-};
+export const signLabel = (id) => SIGNS.find((s) => s.id === id)?.label ?? id;
+
+/** Source keys behind every sign in a group. */
+export function sourcesFor(group) {
+  const ids = SIGNS.filter((s) => s.group === group).flatMap((s) => s.claims);
+  return [...new Set(ids.map((id) => CLAIMS[id].source))];
+}
 
 /** Our own wording, not from a source. */
 export const DO_NOT_GUESS = 'Do not try to work out whether it is “just the cold.” Get help.';
@@ -148,7 +155,7 @@ export const DO_NOT_GUESS = 'Do not try to work out whether it is “just the co
 export const STRENGTHS = ['A little', 'Medium', 'A lot'];
 export const DURATIONS = ['Under 1 minute', 'A few minutes', 'Under an hour', 'Hours', 'A day or more', 'Still going'];
 
-export function urgencyOf(symptomIds) {
-  const levels = symptomIds.map((id) => SYMPTOMS.find((s) => s.id === id)?.level);
-  return ['emergency', 'call', 'nerve'].find((l) => levels.includes(l)) ?? null;
+export function urgencyOf(signIds) {
+  const groups = signIds.map((id) => SIGNS.find((s) => s.id === id)?.group);
+  return ['emergency', 'call'].find((g) => groups.includes(g)) ?? null;
 }

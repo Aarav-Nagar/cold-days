@@ -1,10 +1,10 @@
 // State and the actions that change it. Views are redrawn from the state.
 import { addDays, dateRange, localParts, epochForLocal, sampleForecast, HOUR } from './core.js';
-import { exampleState, makeErrand, mildestFor, CHICAGO } from './plan.js';
+import { exampleState, exampleDiary, makeErrand, mildestFor, CHICAGO } from './plan.js';
 import * as store from './store.js';
 import { loadForecast } from './weather.js';
 import { weekday, hourLabel } from './dom.js';
-import { describeErrand } from './chart.js';
+import { describeErrand, changeText, isOutdoors } from './chart.js';
 import { renderPlan } from './planview.js';
 import { renderHouse, renderDiary, renderPrint, fridgeCard, planSheet, summarySheet } from './views.js';
 
@@ -17,7 +17,12 @@ const ctx = {
   selected: null,
   suggestion: null,
   showNight: false,
+  showNumbers: false,
   draft: null,
+  get ownPlan() { return store.savedPlan(); },
+  get examplePlan() { return this.plan.isExample ? this.plan : exampleState(store.todayIn(CHICAGO.tz)); },
+  // Made-up entries show only to someone with no plan and no entries of their own.
+  get exampleEntries() { return this.diary.length || this.undo || store.savedPlan() ? null : exampleDiary(this.examplePlan); },
   get hasSaved() { return this.plan.isExample && store.savedPlan() !== null; },
   get now() { return Date.now() / 1000; },
   get days() { return dateRange(store.todayIn(this.plan.place.tz), 7); },
@@ -103,11 +108,13 @@ const actions = {
     const start = epochForLocal(date, hour, ctx.plan.place.tz);
     if (start === null) { announce('That hour does not exist on this day, because the clock changes.'); return; }
     if (start + HOUR <= ctx.now) { announce('That hour has passed.'); return; }
+    const before = describeErrand(ctx, errand);
     replaceErrand(id, { start });
     ctx.selected = id;
     render();
     const info = describeErrand(ctx, errandById(id));
-    announce(`${errand.name} moved to ${weekday(date)} ${hourLabel(hour)}, ${info.temp}${info.cold ? ', one of your cold days' : ''}.`);
+    const change = changeText(ctx, before, info);
+    announce(`${errand.name} moved to ${weekday(date)} ${hourLabel(hour)}${change ? `: ${change}` : ''}${info.cold ? ', one of your cold days' : ''}.`);
   },
   nudge(id, dayStep, hourStep) {
     const { date, hour } = localParts(errandById(id).start, ctx.plan.place.tz);
@@ -151,6 +158,16 @@ const actions = {
     render();
     announce(`${errand.name} added.`);
     document.querySelector(`[data-focus="errand-${errand.id}"]`)?.scrollIntoView({ block: 'center', inline: 'nearest' });
+  },
+  setWindow(days) {
+    update({ windowDays: Math.min(Math.max(days, 0), 21) });
+    ctx.suggestion = null;
+    render();
+    announce(`Cold days: infusion day and ${ctx.plan.windowDays} days after.`, { quiet: true });
+  },
+  toggleNumbers() {
+    ctx.showNumbers = !ctx.showNumbers;
+    render();
   },
   toggleNight() {
     ctx.showNight = !ctx.showNight;

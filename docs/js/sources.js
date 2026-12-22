@@ -61,7 +61,7 @@ export const CLAIMS = {
   },
   windowFive: {
     source: 'medline',
-    say: 'MedlinePlus says to avoid cold for five days after each dose.',
+    say: 'MedlinePlus says to avoid cold for five days after each dose. That page was last reviewed in 2010, so use the number your care team gave you.',
     quote: 'You should not eat or drink anything colder than room temperature, touch any cold objects, go near air conditioners or freezers, wash your hands in cold water, or go outside in cold weather unless absolutely necessary for five days after you receive each dose of oxaliplatin.',
   },
   windowSeveral: {
@@ -126,7 +126,7 @@ export const CLAIMS = {
   },
   food: {
     source: 'medline',
-    say: 'Do not eat or drink anything colder than room temperature for five days after each dose.',
+    say: 'Do not eat or drink anything colder than room temperature for five days after each dose (MedlinePlus, last reviewed 2010). Use the number your care team gave you.',
     quote: 'Do not eat or drink anything that is colder than room temperature for five days after you receive each dose of oxaliplatin.',
   },
   ice: {
