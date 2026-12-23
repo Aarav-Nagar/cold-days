@@ -124,9 +124,9 @@ main:focus { outline: none; }
 .band { background: var(--label); font-weight: 750; margin-inline: -.15rem; }
 .noband { color: var(--soft); }
 .chart td { height: var(--row); position: relative; }
-.chart td.coldstart { box-shadow: inset 3px 0 0 #8a6200; }
-.chart td.coldend { box-shadow: inset -3px 0 0 #8a6200; }
-.chart td.coldstart.coldend { box-shadow: inset 3px 0 0 #8a6200, inset -3px 0 0 #8a6200; }
+.chart td.coldstart::after, .chart td.coldend::after { content: ''; position: absolute; inset: -1px 0; border: 0 solid #8a6200; pointer-events: none; }
+.chart td.coldstart::after { border-left-width: 3px; }
+.chart td.coldend::after { border-right-width: 3px; }
 .chart td.past { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgb(255 255 255 / .6) 6px 9px); }
 /* Numbers stay in the page for screen readers and appear where they help. */
 .temp { display: block; font-size: .78rem; line-height: var(--row); text-align: center; opacity: 0; pointer-events: none; white-space: nowrap; }
@@ -137,6 +137,8 @@ main:focus { outline: none; }
 .chart td.mildest::before { border-width: 4px; border-style: solid; background: rgb(255 255 255 / .75); }
 .chart td.mildest .temp { position: relative; font-weight: 800; }
 .chart td.mildest .temp::after { content: ' mildest'; }
+.chart td:has(.errand).mild::before { display: none; }
+.chart td:has(.errand) .temp { opacity: 0; }
 .chart td.drop { outline: 4px solid var(--ink); outline-offset: -4px; }
 .ring { display: inline-block; width: 1.5em; height: .95em; border: 2px solid var(--ink); border-radius: 999px; vertical-align: -.1em; }
 .ring.dashed { border-style: dashed; }

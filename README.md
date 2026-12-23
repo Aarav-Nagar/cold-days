@@ -20,7 +20,7 @@ The screenshots show a made-up person, Rosa, with the real Chicago forecast for 
 - Lets you move an errand by mouse, touch or keyboard, and shows how the temperature changes.
 - Finds the mildest start time, on the same day or across the week. Across the week it looks outside cold days first.
 - Lists what will be cold on each errand (air, metal, food, water) and how to prepare.
-- Walks through the house: kitchen, bathroom, front door, car.
+- Walks through the house: fridge, freezer, drinks, sink, car, handles and front door.
 - Keeps a symptom diary and prints a one-page summary, a fridge card and a seven-day plan.
 - Sorts warning signs into two lists with no sign in both: call 911, or call your care team.
 
@@ -103,7 +103,7 @@ Claude Code wrote the code, tests, text and video at Aarav Nagar's request. The 
 ## Explain it yourself
 
 **What problem is this solving?**
-Oxaliplatin can make cold painful for a while after each dose, but errands still happen. This helps plan them around both the treatment dates and the weather.
+After a dose of oxaliplatin, cold can bring on tingling or numbness, but errands still happen. This helps plan them around both the treatment dates and the weather.
 
 **Why not just check a weather app?**
 A weather app does not know your infusion dates or what you have to do. Here both are on one picture, with the things on each errand that will be cold.
