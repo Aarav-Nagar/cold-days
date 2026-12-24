@@ -136,7 +136,8 @@ function keyLine(ctx) {
 export function renderPlan(root, ctx, actions) {
   const scroller = root.querySelector('.chart-scroll');
   const scroll = scroller ? [scroller.scrollLeft, scroller.scrollTop] : [0, 0];
-  const chart = h('div', { class: 'chart-scroll' }, renderChart(ctx, actions));
+  const { wrap, paint } = renderChart(ctx, actions);
+  const chart = h('div', { class: 'chart-scroll' }, wrap);
 
   root.replaceChildren(...[
     intro(ctx, actions),
@@ -161,6 +162,7 @@ export function renderPlan(root, ctx, actions) {
     renderDock(ctx, actions),
   ].filter(Boolean));
 
+  paint();
   chart.scrollLeft = scroll[0];
   chart.scrollTop = scroll[1];
 }

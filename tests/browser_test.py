@@ -1,9 +1,13 @@
-"""Browser test with the two Open-Meteo calls mocked. Run: python tests/browser_test.py"""
+"""Browser test with the two Open-Meteo calls mocked. Run: python tests/browser_test.py
+
+Name some checks to run only those, for example: python tests/browser_test.py touch narrow
+"""
 import calendar
 import datetime as dt
 import functools
 import http.server
 import json
+import sys
 import threading
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -317,7 +321,12 @@ def printing(browser, url):
     page.context.close()
 
 
-def run():
+CHECKS = (first_screen, main_path, touch, printing, offline, narrow)
+
+
+def run(names):
+    known = [check.__name__ for check in CHECKS]
+    assert set(names) <= set(known), f'choose from {known}'
     handler = functools.partial(Quiet, directory=str(DOCS))
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -326,7 +335,7 @@ def run():
         with sync_playwright() as p:
             browser = launch(p)
             try:
-                for check in (first_screen, main_path, touch, printing, offline, narrow):
+                for check in [c for c in CHECKS if not names or c.__name__ in names]:
                     check(browser, url)
                     print('ok', check.__name__, flush=True)
             finally:
@@ -337,4 +346,4 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    run(sys.argv[1:])

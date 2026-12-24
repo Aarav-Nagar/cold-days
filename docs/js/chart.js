@@ -137,9 +137,11 @@ export function renderChart(ctx, actions) {
   const canvas = h('canvas', { class: 'field', 'aria-hidden': 'true' });
   const wrap = h('div', { class: 'chart-wrap' }, canvas, table);
   paintHints(wrap, ctx, ctx.selected);
-  // Size is known only once the table is on the page, and changes with the window.
-  new ResizeObserver(() => paintField(canvas, table, colors)).observe(table);
-  return wrap;
+  // Size is known only once the table is on the page, so the caller paints it there.
+  // The observer covers later changes; its first call can come late on a cold start.
+  const paint = () => paintField(canvas, table, colors);
+  new ResizeObserver(paint).observe(table);
+  return { wrap, paint };
 }
 
 /**
