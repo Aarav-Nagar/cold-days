@@ -1,6 +1,6 @@
 # Cold Days
 
-**Some chemo makes cold air and cold metal hurt. Cold Days helps plan errands for the mildest hours.**
+**One chemo drug can make cold bring on tingling or numbness. Cold Days helps plan errands for the mildest hours.**
 
 [**Open the site**](https://aarav-nagar.github.io/cold-days/) · [Watch the demo](https://youtu.be/IDrCEggpZOQ) · [Full details and medical sources](DETAILS.md)
 
