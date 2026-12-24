@@ -113,10 +113,10 @@ export function indexHours(hours, tz) {
  *
  * A start is allowed when every hour of the errand has a forecast, the hours follow
  * each other, all fall on one local date inside [firstDate, lastDate] that `allowDate` accepts, every local
- * hour h satisfies fromHour <= h < toHour, and the start is not before `now`.
+ * hour h satisfies fromHour <= h < toHour, no hour is in `taken`, and the start is not before `now`.
  * Mildest means: highest coldest hour, then highest average, then earliest.
  */
-export function findMildest(hours, { tz, duration = 1, fromHour, toHour, firstDate, lastDate, now, allowDate = () => true }) {
+export function findMildest(hours, { tz, duration = 1, fromHour, toHour, firstDate, lastDate, now, allowDate = () => true, taken = new Set() }) {
   const sorted = [...hours].sort((a, b) => a.t - b.t);
   const parts = sorted.map((r) => localParts(r.t, tz));
   let best = null;
@@ -130,7 +130,7 @@ export function findMildest(hours, { tz, duration = 1, fromHour, toHour, firstDa
     for (let k = 0; k < duration; k++) {
       const r = sorted[i + k];
       const p = parts[i + k];
-      if (r.feels === null || p.date !== date || p.hour < fromHour || p.hour >= toHour ||
+      if (r.feels === null || taken.has(r.t) || p.date !== date || p.hour < fromHour || p.hour >= toHour ||
           r.t !== sorted[i].t + k * HOUR) { ok = false; break; }
       min = Math.min(min, r.feels);
       sum += r.feels;

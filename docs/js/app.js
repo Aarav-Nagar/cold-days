@@ -1,6 +1,6 @@
 // State and the actions that change it. Views are redrawn from the state.
 import { addDays, dateRange, localParts, epochForLocal, sampleForecast, HOUR } from './core.js';
-import { exampleState, exampleDiary, makeErrand, mildestFor, CHICAGO } from './plan.js';
+import { exampleState, exampleDiary, makeErrand, mildestFor, milderWeek, CHICAGO } from './plan.js';
 import * as store from './store.js';
 import { loadForecast } from './weather.js';
 import { weekday, hourLabel } from './dom.js';
@@ -16,6 +16,7 @@ const ctx = {
   forecast: { status: 'loading', hours: [] },
   selected: null,
   suggestion: null,
+  week: null, // the proposed milder hours, or the ones just used
   showNight: false,
   showNumbers: false,
   draft: null,
@@ -67,6 +68,8 @@ function render() {
 }
 
 const update = (changes) => {
+  // A proposal, and its undo, only fit the errands they were made for.
+  ctx.week = null;
   Object.assign(ctx.plan, changes);
   store.savePlan(ctx.plan);
 };
@@ -78,6 +81,7 @@ async function reload() {
   const mine = ++request;
   ctx.forecast = { status: 'loading', hours: [] };
   ctx.suggestion = null;
+  ctx.week = null;
   render();
   const { place } = ctx.plan;
   try {
@@ -142,6 +146,39 @@ const actions = {
     ctx.suggestion = { id, scope, ...found };
     render();
     $('#panel .result')?.scrollIntoView({ block: 'nearest' });
+  },
+  findWeek() {
+    ctx.week = milderWeek(ctx.plan.errands, ctx.forecast.hours, { tz: ctx.plan.place.tz, days: ctx.days, now: ctx.now });
+    render();
+    const title = $('#panel .week h3');
+    title.focus({ preventScroll: true });
+    title.scrollIntoView({ block: 'nearest' });
+  },
+  dropWeek() {
+    ctx.week = null;
+    render();
+    $('[data-focus="find-week"]')?.focus({ preventScroll: true });
+  },
+  applyWeek() {
+    const { moves } = ctx.week;
+    if (moves.some((m) => m.to + HOUR <= ctx.now)) {
+      actions.findWeek();
+      announce('Some of those hours have passed, so here is a new list.');
+      return;
+    }
+    const to = new Map(moves.map((m) => [m.id, m.to]));
+    update({ errands: ctx.plan.errands.map((e) => (to.has(e.id) ? { ...e, start: to.get(e.id) } : e)) });
+    ctx.week = { moves, done: true };
+    render();
+    $('[data-focus="undo-week"]').focus({ preventScroll: true });
+    announce(`${moves.length} ${moves.length === 1 ? 'errand' : 'errands'} moved.`);
+  },
+  undoWeek() {
+    const from = new Map(ctx.week.moves.map((m) => [m.id, m.from]));
+    update({ errands: ctx.plan.errands.map((e) => (from.has(e.id) ? { ...e, start: from.get(e.id) } : e)) });
+    render();
+    $('[data-focus="find-week"]')?.focus({ preventScroll: true });
+    announce('Your errands are back where they were.');
   },
   window(id, from, to) {
     replaceErrand(id, { from: Math.min(from, to - 1), to: Math.max(to, from + 1) });

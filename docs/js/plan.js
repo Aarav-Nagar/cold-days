@@ -1,5 +1,5 @@
 // Pure rules about errands: the worked example, and what the helper is allowed to search.
-import { addDays, epochForLocal, findMildest, localParts, firstDateAfterWindow, inColdWindow, HOUR } from './core.js';
+import { addDays, epochForLocal, errandWeather, findMildest, localParts, firstDateAfterWindow, inColdWindow, HOUR } from './core.js';
 
 export const CHICAGO = {
   name: 'Chicago, Illinois, United States', lat: 41.85, lon: -87.65, tz: 'America/Chicago',
@@ -71,6 +71,43 @@ export function mildestFor(errand, hours, { tz, days, now, scope, plan }) {
   const best = search(days[0], days.at(-1), (date) => !inColdWindow(date, plan));
   const cold = search(days[0], days.at(-1), (date) => inColdWindow(date, plan));
   return { best, coldOption: cold && (!best || cold.min > best.min) ? cold : null };
+}
+
+/** Moving everything for less than this many degrees Celsius is not worth the trouble. */
+const WORTH_MOVING = 1;
+
+/**
+ * A milder hour for each outdoor errand, on the day it already has. Nothing is moved here.
+ *
+ * Errands are placed one at a time, coldest first, and each gets the mildest allowed start
+ * that shares no hour with another errand. That is a simple order, not a search of every
+ * combination. Errands someone else will do, or that have started, stay where they are.
+ * Returns { moves: [{ id, from, to, before, after }], stay: [id] }.
+ */
+export function milderWeek(errands, hours, { tz, days, now }) {
+  const byTime = new Map(hours.map((r) => [r.t, r]));
+  const starts = new Map(errands.map((e) => [e.id, e.start]));
+  const movable = errands
+    .filter((e) => e.types.includes('air') && !e.handedOff && e.start >= nextHour(now) && days.includes(localParts(e.start, tz).date))
+    .map((errand) => ({ errand, before: errandWeather(byTime, errand.start, errand.duration) }))
+    .filter((x) => x.before)
+    .sort((a, b) => a.before.min - b.before.min || a.errand.start - b.errand.start);
+
+  const moves = [];
+  const stay = [];
+  for (const { errand, before } of movable) {
+    const taken = new Set(errands.filter((e) => e.id !== errand.id)
+      .flatMap((e) => Array.from({ length: e.duration }, (_, k) => starts.get(e.id) + k * HOUR)));
+    const date = localParts(errand.start, tz).date;
+    const best = findMildest(hours, {
+      tz, duration: errand.duration, fromHour: errand.from, toHour: errand.to,
+      firstDate: date, lastDate: date, now: nextHour(now), taken,
+    });
+    if (!best || best.min - before.min < WORTH_MOVING) { stay.push(errand.id); continue; }
+    starts.set(errand.id, best.start);
+    moves.push({ id: errand.id, from: errand.start, to: best.start, before: before.min, after: best.min });
+  }
+  return { moves: moves.sort((a, b) => a.to - b.to), stay };
 }
 
 /**

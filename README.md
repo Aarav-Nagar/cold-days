@@ -10,7 +10,9 @@ Made for the CodeTheCure Winter Hackathon (Patient Experience & Support) by Aara
 
 ![The same view with an errand picked up, ringing the mildest hour of each day](assets/mildest.png)
 
-The screenshots show a made-up person, Rosa, with the real Chicago forecast for the day they were taken.
+![A list of milder hours for all five errands, each with its old and new time and temperature](assets/week.png)
+
+The screenshots show a made-up person, Rosa, with the real Chicago forecast for the days they were taken.
 
 **This is a planning aid, not medical advice. A care team's instructions come first. No patient, clinician or caregiver has tested it.**
 
@@ -19,6 +21,7 @@ The screenshots show a made-up person, Rosa, with the real Chicago forecast for 
 - Shows the next seven days, hour by hour, as colour: bluer feels colder. Cold days after an infusion are marked in yellow.
 - Lets you move an errand by mouse, touch or keyboard, and shows how the temperature changes.
 - Finds the mildest start time, on the same day or across the week. Across the week it looks outside cold days first.
+- Offers a milder hour for every outdoor errand at once. Each keeps its day, the before and after are listed first, and the move can be undone.
 - Lists what will be cold on each errand (air, metal, food, water) and how to prepare.
 - Walks through the house: fridge, freezer, drinks, sink, car, handles and front door.
 - Keeps a symptom diary and prints a one-page summary, a fridge card and a seven-day plan.
@@ -43,6 +46,7 @@ npm test                                   # pure logic and sources (Node 22)
 pip install -r requirements-test.txt
 playwright install chromium
 python tests/browser_test.py               # in a real browser, with the weather service faked
+python tests/browser_test.py week touch    # only the checks you name
 ```
 
 ## How it works
@@ -57,6 +61,7 @@ python tests/browser_test.py               # in a real browser, with the weather
 
 - The forecast is Open-Meteo's hourly "apparent temperature" (feels like).
 - The search tries every allowed start time. A start is allowed if the whole errand fits inside one day and the hours you chose, and has not passed. The mildest is the one whose coldest hour is warmest; ties go to the higher average, then the earlier time. A test compares it with a brute-force search.
+- "Find milder hours for all" places errands one at a time, coldest first, so no two share an hour. That is a simple order, not a search of every combination. It skips errands someone else will do, and any move that gains less than 1 °C.
 - The colour field is smoothed between neighbouring hours and days so it reads like weather. The blending is only drawing; every number comes from a single forecast hour.
 - "Day 0" is infusion day. With a window of 5, days 0 to 5 are marked. Later infusions are projected from the cycle length and labelled "expected".
 - If the forecast cannot be loaded, a sample winter week is shown and clearly labelled as sample data.

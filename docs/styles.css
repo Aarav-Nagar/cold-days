@@ -167,6 +167,11 @@ button.row { display: grid; gap: .1rem; width: 100%; text-align: left; border: 0
 .result { background: var(--sky); border-radius: 8px; padding: .7rem; }
 .result p { margin-bottom: .5rem; }
 .result + .result { margin-top: .6rem; }
+.week { margin: .4rem 0 .9rem; }
+.week h3 { margin-top: .2rem; }
+.week .help { margin: .4rem 0; }
+.shifts { list-style: none; margin: 0 0 .6rem; padding: 0; }
+.shifts li { display: grid; padding: .35rem 0; border-bottom: 1px solid var(--line); }
 .result.warn { background: var(--label-pale); border: 2px solid #8a6200; }
 .tips { padding-left: 1.1rem; margin: .3rem 0 .6rem; max-width: 72ch; }
 .tips li { margin-bottom: .45rem; }
@@ -220,6 +225,7 @@ legend { font-weight: 750; padding: 0; margin-bottom: .35rem; }
 .card-help h3 { margin: 0 0 .3rem; color: var(--alarm); }
 .card-help ul { padding-left: 1.1rem; margin: 0 0 .5rem; }
 .phone { font-weight: 750; margin: 0; }
+input[name=careteam] { max-width: 24rem; }
 .fine { font-size: .75rem; }
 .samplemark { font-weight: 800; border: 2px dashed var(--ink); padding: .3rem; }
 .sheet table { width: 100%; border-collapse: collapse; }

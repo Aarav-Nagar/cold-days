@@ -36,6 +36,7 @@ function errandList(ctx, actions) {
 
   return [
     h('h2', {}, 'Errands'),
+    weekBlock(ctx, actions),
     rows.length ? h('ul', { class: 'errands' }, rows) : h('p', {}, 'No errands yet. Add the first one below.'),
     form,
   ];
@@ -117,6 +118,46 @@ function detail(ctx, errand, actions) {
       h('div', { class: 'pair' }, h('label', {}, 'Day', day), h('label', {}, 'Hour', time)),
       h('button', { type: 'button', class: 'quiet', 'data-focus': 'remove', onclick: () => actions.remove(errand.id) }, 'Remove this errand')),
   ];
+}
+
+/** One list for the whole week: what would move, shown before anything does. */
+function weekBlock(ctx, actions) {
+  const { week, plan } = ctx;
+  if (!ctx.forecast.hours.length || !plan.errands.some(isOutdoors)) return null;
+  if (!week) {
+    return h('section', { class: 'week' },
+      h('button', { type: 'button', class: 'primary', 'data-focus': 'find-week', onclick: actions.findWeek }, 'Find milder hours for all'),
+      h('p', { class: 'help' }, 'Each errand keeps its day. You see the list before anything moves.'));
+  }
+  const { moves } = week;
+  const heading = (text) => h('h3', { tabindex: '-1', 'data-focus': 'week-title' }, text);
+  if (!moves.length) {
+    return h('section', { class: 'week' }, heading('No milder hours found'),
+      h('p', {}, 'No free hour on the same day is clearly milder, within the times you set.'),
+      h('button', { type: 'button', 'data-focus': 'drop-week', onclick: actions.dropWeek }, 'OK'));
+  }
+  const unit = ctx.prefs.unit;
+  const at = (t, feels) => `${hourLabel(localParts(t, plan.place.tz).hour)}, ${formatTemp(feels, unit)}${unit}`;
+  const dayOf = (t) => { const { date } = localParts(t, plan.place.tz); return date === ctx.days[0] ? 'Today' : weekday(date); };
+  const errands = new Map(plan.errands.map((e) => [e.id, e]));
+  const cold = moves.filter((m) => inColdWindow(localParts(m.to, plan.place.tz).date, plan)).length;
+  const lines = moves.map((m) => h('li', {},
+    h('span', { class: 'row-name' }, `${dayOf(m.to)}: ${errands.get(m.id).name}`),
+    h('span', { class: 'shift' }, at(m.from, m.before), h('span', { class: 'sr' }, ' moves to '),
+      h('span', { 'aria-hidden': 'true' }, ' → '), h('strong', {}, at(m.to, m.after)))));
+  const kept = week.done || !week.stay.length ? null
+    : h('p', {}, `Already at a good hour, or no better one free: ${week.stay.map((id) => errands.get(id).short.toLowerCase()).join(', ')}.`);
+  return h('section', { class: 'week result' },
+    heading(week.done ? 'Moved to milder hours' : 'Milder hours, same day'),
+    h('ul', { class: 'shifts' }, lines),
+    kept,
+    cold ? h('p', {}, h('strong', {}, `${cold} of these ${cold === 1 ? 'is' : 'are'} still on a cold day.`), ' Can it wait, or can someone else do it?') : null,
+    h('p', { class: 'help' }, 'Temperatures are “feels like”. Milder is not the same as warm, so get ready for cold.'),
+    week.done
+      ? h('button', { type: 'button', 'data-focus': 'undo-week', onclick: actions.undoWeek }, 'Undo')
+      : h('div', { class: 'buttons' },
+        h('button', { type: 'button', class: 'primary', 'data-focus': 'apply-week', onclick: actions.applyWeek }, moves.length === 1 ? 'Move it' : `Move all ${moves.length}`),
+        h('button', { type: 'button', 'data-focus': 'drop-week', onclick: actions.dropWeek }, 'Keep my times')));
 }
 
 export function renderPanel(ctx, actions) {

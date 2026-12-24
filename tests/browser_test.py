@@ -281,6 +281,37 @@ def first_screen(browser, url):
     page.context.close()
 
 
+def week(browser, url):
+    page = open_page(browser, url)
+    before = page.locator('.errands .row').all_text_contents()
+    click(page.get_by_role('button', name='Find milder hours for all'))
+    expect(page.locator('.week .shifts li').first).to_contain_text('moves to')
+    assert page.locator('.errands .row').all_text_contents() == before, 'errands moved before they were accepted'
+    click(page.get_by_role('button', name='Keep my times'))
+    expect(page.get_by_role('button', name='Find milder hours for all')).to_be_focused()
+
+    click(page.get_by_role('button', name='Find milder hours for all'))
+    expect(page.locator('.week')).to_contain_text('still on a cold day')
+    moved = page.locator('.week .shifts li').count()
+    assert moved >= 3, moved
+    click(page.get_by_role('button', name=f'Move all {moved}'))
+    expect(page.locator('#live')).to_contain_text(f'{moved} errands moved')
+    after = page.locator('.errands .row').all_text_contents()
+    assert after != before
+    click(page.get_by_role('button', name='Undo'))
+    assert page.locator('.errands .row').all_text_contents() == before, 'undo did not restore the week'
+
+    # Editing an errand ends the undo, so it can never overwrite newer changes.
+    click(page.get_by_role('button', name='Find milder hours for all'))
+    click(page.get_by_role('button', name=f'Move all {moved}'))
+    click(page.locator('.errands .row').first)
+    click(page.get_by_role('button', name='Remove this errand'))
+    expect(page.get_by_role('button', name='Undo')).to_have_count(0)
+    expect(page.get_by_role('button', name='Find milder hours for all')).to_be_visible()
+    assert not page.errors, page.errors
+    page.context.close()
+
+
 def printing(browser, url):
     page = open_page(browser, url)
     page.goto(url + '#diary')
@@ -321,7 +352,7 @@ def printing(browser, url):
     page.context.close()
 
 
-CHECKS = (first_screen, main_path, touch, printing, offline, narrow)
+CHECKS = (first_screen, main_path, week, touch, printing, offline, narrow)
 
 
 def run(names):
