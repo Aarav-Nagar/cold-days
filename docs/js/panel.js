@@ -126,7 +126,7 @@ function weekBlock(ctx, actions) {
   if (!ctx.forecast.hours.length || !plan.errands.some(isOutdoors)) return null;
   if (!week) {
     return h('section', { class: 'week' },
-      h('button', { type: 'button', class: 'primary', 'data-focus': 'find-week', onclick: actions.findWeek }, 'Find milder hours for all'),
+      h('button', { type: 'button', class: 'primary', 'data-focus': 'find-week', onclick: () => actions.findWeek() }, 'Find milder hours for all'),
       h('p', { class: 'help' }, 'Each errand keeps its day. You see the list before anything moves.'));
   }
   const { moves } = week;
@@ -145,10 +145,14 @@ function weekBlock(ctx, actions) {
     h('span', { class: 'row-name' }, `${dayOf(m.to)}: ${errands.get(m.id).name}`),
     h('span', { class: 'shift' }, at(m.from, m.before), h('span', { class: 'sr' }, ' moves to '),
       h('span', { 'aria-hidden': 'true' }, ' → '), h('strong', {}, at(m.to, m.after)))));
-  const kept = week.done || !week.stay.length ? null
+  const kept = week.onlyOne || week.done || !week.stay.length ? null
     : h('p', {}, `Already at a good hour, or no better one free: ${week.stay.map((id) => errands.get(id).short.toLowerCase()).join(', ')}.`);
   return h('section', { class: 'week result' },
-    heading(week.done ? 'Moved to milder hours' : 'Milder hours, same day'),
+    heading(week.done ? 'Moved to milder hours' : week.onlyOne ? 'One change, biggest gain' : 'Milder hours, same day'),
+    week.onlyOne ? h('p', {}, 'This gives the biggest rise in the lowest “feels like” temperature during an errand. All other times stay fixed.') : null,
+    !week.done && (week.onlyOne || moves.length > 1)
+      ? h('button', { type: 'button', onclick: () => actions.findWeek(!week.onlyOne) },
+        week.onlyOne ? 'Compare all changes' : 'If I can move only one') : null,
     h('ul', { class: 'shifts' }, lines),
     kept,
     cold ? h('p', {}, h('strong', {}, `${cold} of these ${cold === 1 ? 'is' : 'are'} still on a cold day.`), ' Can it wait, or can someone else do it?') : null,

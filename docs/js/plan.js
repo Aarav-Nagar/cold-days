@@ -82,9 +82,12 @@ const WORTH_MOVING = 1;
  * Errands are placed one at a time, coldest first, and each gets the mildest allowed start
  * that shares no hour with another errand. That is a simple order, not a search of every
  * combination. Errands someone else will do, or that have started, stay where they are.
+ * With onlyOne, compare each move against the original calendar. A slot freed
+ * by a different proposal is still occupied. Prefer the largest increase in
+ * minimum apparent temperature, breaking ties by the colder, earlier errand.
  * Returns { moves: [{ id, from, to, before, after }], stay: [id] }.
  */
-export function milderWeek(errands, hours, { tz, days, now }) {
+export function milderWeek(errands, hours, { tz, days, now, onlyOne = false }) {
   const byTime = new Map(hours.map((r) => [r.t, r]));
   const starts = new Map(errands.map((e) => [e.id, e.start]));
   const movable = errands
@@ -104,8 +107,12 @@ export function milderWeek(errands, hours, { tz, days, now }) {
       firstDate: date, lastDate: date, now: nextHour(now), taken,
     });
     if (!best || best.min - before.min < WORTH_MOVING) { stay.push(errand.id); continue; }
-    starts.set(errand.id, best.start);
+    if (!onlyOne) starts.set(errand.id, best.start);
     moves.push({ id: errand.id, from: errand.start, to: best.start, before: before.min, after: best.min });
+  }
+  if (onlyOne) {
+    moves.sort((a, b) => (b.after - b.before) - (a.after - a.before));
+    return { moves: moves.slice(0, 1), stay: [...stay, ...moves.slice(1).map(m => m.id)] };
   }
   return { moves: moves.sort((a, b) => a.to - b.to), stay };
 }

@@ -287,6 +287,19 @@ def week(browser, url):
     click(page.get_by_role('button', name='Find milder hours for all'))
     expect(page.locator('.week .shifts li').first).to_contain_text('moves to')
     assert page.locator('.errands .row').all_text_contents() == before, 'errands moved before they were accepted'
+    click(page.get_by_role('button', name='If I can move only one'))
+    expect(page.locator('.week .shifts li')).to_have_count(1)
+    expect(page.locator('.week')).to_contain_text('All other times stay fixed')
+    assert page.locator('.errands .row').all_text_contents() == before
+    click(page.get_by_role('button', name='Compare all changes'))
+    assert page.locator('.week .shifts li').count() >= 3
+    click(page.get_by_role('button', name='If I can move only one'))
+    click(page.get_by_role('button', name='Move it', exact=True))
+    after_one = page.locator('.errands .row').all_text_contents()
+    assert len(set(before) - set(after_one)) == 1, (before, after_one)
+    click(page.get_by_role('button', name='Undo'))
+    assert page.locator('.errands .row').all_text_contents() == before
+    click(page.get_by_role('button', name='Find milder hours for all'))
     click(page.get_by_role('button', name='Keep my times'))
     expect(page.get_by_role('button', name='Find milder hours for all')).to_be_focused()
 

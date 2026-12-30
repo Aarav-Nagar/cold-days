@@ -18,6 +18,28 @@ test('calendar arithmetic crosses months, years and leap days', () => {
   assert.equal(isValidDate('2027-01-05'), true);
 });
 
+test('one change picks the largest gain with every other slot held fixed', () => {
+  const { hours, at, options, errand } = oneDay;
+  // The first move of the full plan frees noon. A single move cannot use it.
+  const errands = [errand('a', 'dog', 12), errand('b', 'gas', 8, { to: 13 }),
+    errand('c', 'mail', 18), errand('d', 'mail', 14, { handedOff: true })];
+  const single = milderWeek(errands, hours, { ...options, onlyOne: true });
+  assert.deepEqual(single.moves, [{ id: 'c', from: at(18), to: at(13), before: -12, after: 2 }]);
+  assert.deepEqual(single.stay.sort(), ['a', 'b']);
+  assert.deepEqual(errands.map(e => e.start), [at(12), at(8), at(18), at(14)]);
+  assert.deepEqual(milderWeek(errands, [], { ...options, onlyOne: true }).moves, []);
+});
+
+test('a single move never relies on a previous move freeing an hour', () => {
+  const { hours, at, options, errand } = oneDay;
+  const errands = [errand('a', 'dog', 11, { from: 11, to: 15 }),
+    errand('b', 'mail', 12, { from: 11, to: 13 })];
+  const single = milderWeek(errands, hours, { ...options, onlyOne: true });
+  assert.equal(single.moves.length, 1);
+  assert.equal(single.moves[0].to, at(13));
+  assert.equal(single.moves[0].id, 'a');
+});
+
 test('day 0 is infusion day and later infusions are marked expected', () => {
   assert.equal(treatmentDay('2026-12-19', plan), null);
   assert.deepEqual(treatmentDay('2026-12-20', plan), { day: 0, infusion: '2026-12-20', expected: false });

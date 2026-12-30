@@ -147,8 +147,9 @@ const actions = {
     render();
     $('#panel .result')?.scrollIntoView({ block: 'nearest' });
   },
-  findWeek() {
-    ctx.week = milderWeek(ctx.plan.errands, ctx.forecast.hours, { tz: ctx.plan.place.tz, days: ctx.days, now: ctx.now });
+  findWeek(onlyOne = false) {
+    ctx.week = milderWeek(ctx.plan.errands, ctx.forecast.hours, { tz: ctx.plan.place.tz, days: ctx.days, now: ctx.now, onlyOne });
+    ctx.week.onlyOne = onlyOne;
     render();
     const title = $('#panel .week h3');
     title.focus({ preventScroll: true });
@@ -161,8 +162,8 @@ const actions = {
   },
   applyWeek() {
     const { moves } = ctx.week;
-    if (moves.some((m) => m.to + HOUR <= ctx.now)) {
-      actions.findWeek();
+    if (moves.some((m) => m.from < ctx.now || m.to < ctx.now)) {
+      actions.findWeek(ctx.week.onlyOne);
       announce('Some of those hours have passed, so here is a new list.');
       return;
     }
